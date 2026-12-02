@@ -25,31 +25,33 @@ Run the script from inside a clone of your private repo. Use the path to this fo
 ```bash
 git clone git@github.com:YOUR_OWNER/YOUR_REPO.git
 cd YOUR_REPO
-LAB=/path/to/lunch-marcoly/80-release-autopilot/801-start-here
+export LAB=~/code/lunch-marcoly/80-release-autopilot/801-start-here
 ```
+
+Use `export LAB=...` with no spaces around the `=`. Without the `=`, zsh runs `LAB` as a command and fails with `command not found: LAB`. Change the path if your lab checkout lives somewhere else.
 
 **1. Preflight.** Checks gh, git, that the repo is private, and that the tree is clean. Prints the LaunchDarkly page to confirm.
 
 ```bash
-"$LAB/scripts/prove-setup.sh" preflight
+bash "$LAB/scripts/prove-setup.sh" preflight
 ```
 
 **2. Baseline.** Copies `hello/` into your repo and pushes it to the default branch. No PR yet.
 
 ```bash
-"$LAB/scripts/prove-setup.sh" baseline
+bash "$LAB/scripts/prove-setup.sh" baseline
 ```
 
 **3. Change.** Creates a branch, applies the patch that adds a time-of-day greeting, pushes it, and opens a non-draft PR.
 
 ```bash
-"$LAB/scripts/prove-setup.sh" change
+bash "$LAB/scripts/prove-setup.sh" change
 ```
 
 **4. Verify.** Reads the LaunchDarkly check and any LaunchDarkly comment on the PR. Wait about 10 minutes first.
 
 ```bash
-"$LAB/scripts/prove-setup.sh" verify
+bash "$LAB/scripts/prove-setup.sh" verify
 ```
 
 ## See it work
