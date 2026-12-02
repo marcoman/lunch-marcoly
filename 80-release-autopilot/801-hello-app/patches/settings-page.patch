@@ -1,0 +1,103 @@
+diff --git a/801-hello-app/server.py b/801-hello-app/server.py
+index 67a5c63..1a8d74c 100644
+--- a/801-hello-app/server.py
++++ b/801-hello-app/server.py
+@@ -9,22 +9,29 @@ Release Autopilot, not an example of real authentication.
+ """
+ from __future__ import annotations
+ 
++import json
+ import secrets
+ from html import escape
+ from http.cookies import SimpleCookie
+ from http.server import BaseHTTPRequestHandler, HTTPServer
++from pathlib import Path
+ from urllib.parse import parse_qs
+ 
+ PORT = 8801
+ DEMO_USER, DEMO_PASSWORD = "demo", "demo"
+ SESSIONS: dict[str, str] = {}  # session token -> username, kept in memory only
++SETTINGS_FILE = Path(__file__).parent / "data" / "settings.json"  # username -> choices
++CHOICES = {"hand": ("right", "left"), "franchise": ("star-wars", "star-trek")}
+ 
+ 
+ def page(title: str, body: str, user: str | None = None) -> bytes:
+     """Wrap a body in the shared layout. The nav only shows for a logged-in user."""
+     nav = ""
+     if user:
+-        nav = '<nav><a href="/hello">Hello</a> <a href="/logout">Log out</a></nav>'
++        nav = (
++            '<nav><a href="/hello">Hello</a> <a href="/settings">Settings</a> '
++            '<a href="/logout">Log out</a></nav>'
++        )
+     html = (
+         f"<!doctype html><meta charset=utf-8><title>{escape(title)}</title>"
+         "<style>body{font-family:sans-serif;max-width:32rem;margin:3rem auto}"
+@@ -45,6 +52,39 @@ LOGIN_FORM = """
+ """
+ 
+ 
++def load_settings(user: str) -> dict[str, str]:
++    """Read this user's saved choices from the settings file, or defaults."""
++    saved = json.loads(SETTINGS_FILE.read_text()) if SETTINGS_FILE.exists() else {}
++    return {key: saved.get(user, {}).get(key, options[0]) for key, options in CHOICES.items()}
++
++
++def save_settings(user: str, choices: dict[str, str]) -> None:
++    """Write this user's choices to the settings file. This is a data write."""
++    saved = json.loads(SETTINGS_FILE.read_text()) if SETTINGS_FILE.exists() else {}
++    saved[user] = choices
++    SETTINGS_FILE.parent.mkdir(exist_ok=True)
++    SETTINGS_FILE.write_text(json.dumps(saved, indent=2))
++
++
++def settings_form(choices: dict[str, str], message: str = "") -> str:
++    """Render the settings form with the current choices selected."""
++
++    def radios(name: str, label: str) -> str:
++        options = "".join(
++            f'<label><input type="radio" name="{name}" value="{value}"'
++            f'{" checked" if choices[name] == value else ""}> {value}</label>'
++            for value in CHOICES[name]
++        )
++        return f"<fieldset><legend>{label}</legend>{options}</fieldset>"
++
++    return (
++        f"<h1>Settings</h1>{message}"
++        '<form method="post" action="/settings">'
++        f'{radios("hand", "Handedness")}{radios("franchise", "Favorite franchise")}'
++        "<button>Save</button></form>"
++    )
++
++
+ class Handler(BaseHTTPRequestHandler):
+     def current_user(self) -> str | None:
+         """Return the username for this request's session cookie, if any."""
+@@ -85,7 +125,9 @@ class Handler(BaseHTTPRequestHandler):
+             if "session" in token:
+                 SESSIONS.pop(token["session"].value, None)
+             self.redirect("/login", "session=; Max-Age=0; Path=/")
+-        elif path == "/hello":
++        elif path == "/settings" and user:
++            self.send_page(200, page("Settings", settings_form(load_settings(user)), user))
++        elif path in ("/hello", "/settings"):
+             self.redirect("/login")
+         else:
+             self.send_page(404, page("Not found", "<h1>Not found</h1>", user))
+@@ -100,6 +142,16 @@ class Handler(BaseHTTPRequestHandler):
+                 self.redirect("/hello", f"session={token}; HttpOnly; SameSite=Lax; Path=/")
+             else:
+                 self.send_page(401, page("Log in", "<p>Wrong user or password.</p>" + LOGIN_FORM))
++        elif path == "/settings" and self.current_user():
++            user = self.current_user()
++            form = self.read_form()
++            choices = {k: form.get(k, "") for k in CHOICES}
++            if all(choices[k] in CHOICES[k] for k in CHOICES):
++                save_settings(user, choices)
++                body = settings_form(choices, "<p>Saved.</p>")
++                self.send_page(200, page("Settings", body, user))
++            else:
++                self.send_page(400, page("Settings", "<p>Pick one option in each group.</p>", user))
+         else:
+             self.send_page(404, page("Not found", "<h1>Not found</h1>"))
+ 
