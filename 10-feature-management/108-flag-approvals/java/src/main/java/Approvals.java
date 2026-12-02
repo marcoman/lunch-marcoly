@@ -65,8 +65,18 @@ final class Approvals {
         return config;
     }
 
+    /** Comment stored on the approval: which 10/108 app asked, and the local time. */
+    static String requestComment(String source) {
+        String stamp = java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss Z"));
+        return "10/108 " + source + " · " + stamp;
+    }
+
     /** LaunchDarkly: approval request · semantic patch turnFlagOn */
     static Map<String, Object> requestApproval() {
+        return requestApproval("108-flag-approvals[java]");
+    }
+
+    static Map<String, Object> requestApproval(String source) {
         Map<String, Object> current = state();
         Map<String, Object> existing = mapOrEmpty(current.get("request"));
         if (!existing.isEmpty()
@@ -77,19 +87,38 @@ final class Approvals {
                     "Open request reused. LaunchDarkly was not asked for a second one.")));
             return current;
         }
+        Map<String, Object> ready = apiConfig();
+        if (!Boolean.TRUE.equals(ready.get("configured"))) {
+            throw new IllegalStateException("Approvals need " + String.join(", ", missing(ready)) + ".");
+        }
         String description = nextDescription();
+        String comment = requestComment(source);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("description", description);
-        body.put("comment", "108-flag-approvals");
+        body.put("comment", comment);
         body.put("instructions", List.of(Map.of("kind", "turnFlagOn")));
         Object created = request("POST", flagPath(apiConfig()), body, true);
         Map<String, Object> row = summary(asMap(created));
+        List<Map<String, Object>> steps = new ArrayList<>();
+        steps.add(step(
+                "LaunchDarkly",
+                "POST approval-requests · turnFlagOn · " + description + " · review " + row.get("reviewStatus")));
+        try {
+            Object reviewed = request(
+                    "POST",
+                    flagPath(ready) + "/" + encode(String.valueOf(row.get("id"))) + "/reviews",
+                    Map.of("kind", "comment", "comment", comment),
+                    false);
+            if (reviewed instanceof Map<?, ?>) row = summary(asMap(reviewed));
+            row.put("comment", comment);
+            steps.add(step("LaunchDarkly", "POST reviews · kind comment"));
+        } catch (RuntimeException exception) {
+            steps.add(step("LaunchDarkly", "POST reviews · kind comment · " + exception.getMessage()));
+        }
         Map<String, Object> result = apiConfig();
         result.put("ok", true);
         result.put("request", row);
-        result.put("steps", List.of(step(
-                "LaunchDarkly",
-                "POST approval-requests · turnFlagOn · " + description + " · review " + row.get("reviewStatus"))));
+        result.put("steps", steps);
         return result;
     }
 
@@ -216,6 +245,18 @@ final class Approvals {
         }
     }
 
+    private static String activityComment(Map<String, Object> item) {
+        Object reviews = item.get("allReviews");
+        if (!(reviews instanceof List<?> list)) return "";
+        String text = "";
+        for (Object review : list) {
+            if (!(review instanceof Map<?, ?> map)) continue;
+            if (!"comment".equals(String.valueOf(map.get("kind"))) || map.get("comment") == null) continue;
+            text = String.valueOf(map.get("comment"));
+        }
+        return text;
+    }
+
     private static Map<String, Object> summary(Map<String, Object> item) {
         boolean applied = item.get("appliedDate") != null || "completed".equals(item.get("status"));
         Map<String, Object> row = new LinkedHashMap<>();
@@ -224,6 +265,8 @@ final class Approvals {
         row.put("status", item.getOrDefault("status", "pending"));
         row.put("applied", applied);
         row.put("description", item.getOrDefault("description", DESCRIPTION));
+        String comment = activityComment(item);
+        if (!comment.isEmpty()) row.put("comment", comment);
         return row;
     }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepare guardrail metrics and guarded-rollout targeting for the LaunchDarkly UI.
 #
-# In this example, we have a guarded rollout over 12 minutes in four equal
+# In this example, we have a guarded rollout over 4 minutes in four equal
 # stages: 10%, 20%, 30%, and 50% of users receive the green highlight.
 #
 # Fallback / baseline variation: "none" (no highlight).

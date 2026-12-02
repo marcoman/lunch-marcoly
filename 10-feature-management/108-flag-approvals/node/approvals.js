@@ -64,15 +64,27 @@ async function request(method, apiPath, body, semantic = false) {
   return raw ? JSON.parse(raw) : {};
 }
 
+function activityComment(item) {
+  const reviews = Array.isArray(item.allReviews) ? item.allReviews : [];
+  let text = "";
+  for (const review of reviews) {
+    if (review && review.kind === "comment" && review.comment) text = String(review.comment);
+  }
+  return text;
+}
+
 function summary(item) {
   const applied = item.appliedDate != null || item.status === "completed";
-  return {
+  const row = {
     id: item._id,
     reviewStatus: item.reviewStatus || "pending",
     status: item.status || "pending",
     applied: Boolean(applied),
     description: item.description || DESCRIPTION,
   };
+  const comment = activityComment(item);
+  if (comment) row.comment = comment;
+  return row;
 }
 
 function currentRequest(items) {
@@ -148,8 +160,20 @@ function nextDescription() {
   }
 }
 
+/** Comment stored on the approval: which 10/108 app asked, and the local time. */
+function requestComment(source) {
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, "0");
+  const offsetMinutes = -now.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const absolute = Math.abs(offsetMinutes);
+  const offset = `${sign}${pad(Math.floor(absolute / 60))}${pad(absolute % 60)}`;
+  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${offset}`;
+  return `10/108 ${source} · ${stamp}`;
+}
+
 /** LaunchDarkly: approval request · semantic patch turnFlagOn */
-async function requestApproval() {
+async function requestApproval(source = "108-flag-approvals[node]") {
   const current = await approvalState();
   const existing = current.request || {};
   if (existing.id && existing.reviewStatus !== "declined" && !existing.applied) {
@@ -161,26 +185,41 @@ async function requestApproval() {
       }],
     };
   }
+  const config = apiConfig();
+  if (!config.configured) throw new Error(`Approvals need ${config.missing.join(", ")}.`);
   const description = nextDescription();
+  const comment = requestComment(source);
   const created = await request(
     "POST",
-    flagPath(apiConfig()),
+    flagPath(config),
     {
       description,
-      comment: "108-flag-approvals",
+      comment,
       instructions: [{ kind: "turnFlagOn" }],
     },
     true,
   );
   const row = summary(created);
+  const steps = [{
+    where: "LaunchDarkly",
+    text: `POST approval-requests · turnFlagOn · ${description} · review ${row.reviewStatus}`,
+  }];
+  try {
+    const reviewed = await request("POST", `${flagPath(config)}/${encodeURIComponent(row.id)}/reviews`, {
+      kind: "comment",
+      comment,
+    });
+    if (reviewed && reviewed._id) Object.assign(row, summary(reviewed));
+    row.comment = comment;
+    steps.push({ where: "LaunchDarkly", text: "POST reviews · kind comment" });
+  } catch (error) {
+    steps.push({ where: "LaunchDarkly", text: `POST reviews · kind comment · ${error.message}` });
+  }
   return {
     ...apiConfig(),
     ok: true,
     request: row,
-    steps: [{
-      where: "LaunchDarkly",
-      text: `POST approval-requests · turnFlagOn · ${description} · review ${row.reviewStatus}`,
-    }],
+    steps,
   };
 }
 

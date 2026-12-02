@@ -1,6 +1,6 @@
 """Evaluate enable-grid-selection-highlight for grid highlight color.
 
-In this example, we have a guarded rollout over 12 minutes in four equal stages:
+In this example, we have a guarded rollout over 4 minutes in four equal stages:
 10%, 20%, 30%, and 50% of users receive the green highlight.
 """
 

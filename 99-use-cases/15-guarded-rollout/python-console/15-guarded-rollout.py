@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Console grid navigator — guarded rollout of a single LaunchDarkly highlight flag.
 
-In this example, we have a guarded rollout over 12 minutes in four equal stages:
+In this example, we have a guarded rollout over 4 minutes in four equal stages:
 10%, 20%, 30%, and 50% of users receive the green highlight.
 
 When the flag serves green, navigation applies a random 0–1000 ms latency delay and

@@ -34,7 +34,7 @@
     .ld-about-p{font-size:.86rem;line-height:1.45}
     .block-title{margin:0 0 .4rem;color:var(--accent);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
     .status{border:1px solid var(--line);border-radius:8px;background:#1f1f2d;padding:.7rem;font-size:.82rem;line-height:1.45;margin:.4rem 0 .8rem}
-    #approval-status{display:flex;gap:.65rem;align-items:flex-start}
+    #approval-status,#approval-comment{display:flex;gap:.65rem;align-items:flex-start}
     .approval-mark{flex:none;width:22px;height:22px;margin-top:.05rem}
     .approval-mark svg{display:block}
     .actions{display:flex;gap:.5rem;flex-wrap:wrap;margin:0 0 1.15rem}
@@ -82,6 +82,7 @@
           <p class="block-title">Approval</p>
           <p class="ld-about-p">Request approval, approve it in LaunchDarkly, then apply it here. The trace below names where each step happened.</p>
           <div id="approval-status" class="status"><span id="approval-mark" class="approval-mark hidden"></span><span id="approval-text">Loading…</span></div>
+          <div id="approval-comment" class="status hidden"><span id="comment-mark" class="approval-mark"></span><span id="comment-text"></span></div>
           <div class="actions">
             <button id="request-btn" type="button">Request approval</button>
             <button id="apply-btn" type="button" disabled>Apply</button>
@@ -101,7 +102,7 @@
           <p class="block-title">About</p>
           <p class="ld-about-p">The number of moves is ordinary application state. It increases when you move on the grid. One boolean flag, <code>show-navigation-move-count-approval</code>, decides whether the Count row is visible. Off hides it. On shows it.</p>
           <p class="ld-about-p">Turning that flag on is a targeting change. This lab sends the change through an approval so the request, the review, and the apply stay separate.</p>
-          <p class="ld-about-p"><strong>Request approval</strong> asks LaunchDarkly to create a request whose only instruction is <code>turnFlagOn</code>. The request is named <code>Turn on the move count</code> plus a counter kept in this example, so each one is distinct in the Approvals list. Reset leaves that counter where it is. The review starts pending, and Apply on this page stays disabled. This page does not approve the request. A person does that in LaunchDarkly. <strong>Open in LaunchDarkly</strong> goes straight to the request. The Approvals dashboard only lists requests that name you as a reviewer, and this request names none, so the dashboard hides it until you clear that filter.</p>
+          <p class="ld-about-p"><strong>Request approval</strong> asks LaunchDarkly to create a request whose only instruction is <code>turnFlagOn</code>. The request is named <code>Turn on the move count</code> plus a counter kept in this example, so each one is distinct in the Approvals list. Reset leaves that counter where it is. The activity comment records which 10/108 app created it and the local date and time. The review starts pending, and Apply on this page stays disabled. This page does not approve the request. A person does that in LaunchDarkly. <strong>Open in LaunchDarkly</strong> goes straight to the request. The Approvals dashboard only lists requests that name you as a reviewer, and this request names none, so the dashboard hides it until you clear that filter.</p>
           <p class="ld-about-p">The page polls. When LaunchDarkly reports the review as approved, and the change is still unapplied, <strong>Apply</strong> enables. Apply carries out the instruction. The server SDK evaluates the flag again. A true variation shows Count, including moves made while the row was hidden.</p>
           <p class="ld-about-p">The trace on the Approval tab records those steps and labels where each one happened: <strong>Lab UI</strong> for a click here, <strong>Lab API</strong> for this server, and <strong>LaunchDarkly</strong> for the approval service or the flag evaluation. Repeated polls stay on one line until the state changes.</p>
           <p class="ld-about-p"><strong>Reset</strong> deletes the approval requests for this flag and turns the flag off with <code>turnFlagOff</code>, then clears the count and returns the marker to the center. The lab is ready to run again.</p>
@@ -295,6 +296,26 @@
       return `<svg viewBox="0 0 24 24" width="22" height="22" role="img" aria-label="${label}"><title>${label}</title><g fill="none" stroke="${stroke}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`;
     }
 
+    function commentMark() {
+      return `<svg viewBox="0 0 24 24" width="22" height="22" role="img" aria-label="Comment"><title>Comment</title><path fill="#d7dbe3" d="M5.2 4.8h13.6a2.4 2.4 0 0 1 2.4 2.4v7.2a2.4 2.4 0 0 1-2.4 2.4h-6.2L7.2 20.6c-.55.42-1.3.02-1.3-.66V17H5.2a2.4 2.4 0 0 1-2.4-2.4V7.2a2.4 2.4 0 0 1 2.4-2.4z"/></svg>`;
+    }
+
+    function paintComment(text) {
+      const row = document.getElementById("approval-comment");
+      const mark = document.getElementById("comment-mark");
+      if (!text) {
+        row.classList.add("hidden");
+        mark.innerHTML = "";
+        mark.removeAttribute("title");
+        document.getElementById("comment-text").textContent = "";
+        return;
+      }
+      row.classList.remove("hidden");
+      mark.innerHTML = commentMark();
+      mark.title = "Comment";
+      document.getElementById("comment-text").textContent = text;
+    }
+
     function paintStatus(text, kind) {
       const mark = document.getElementById("approval-mark");
       document.getElementById("approval-text").textContent = text;
@@ -312,6 +333,7 @@
     function paintApproval(body) {
       approval = body && body.request ? body.request : null;
       paintLink(body);
+      paintComment(approval && approval.comment);
       const requestBtn = document.getElementById("request-btn");
       const applyBtn = document.getElementById("apply-btn");
       const resetBtn = document.getElementById("reset-btn");

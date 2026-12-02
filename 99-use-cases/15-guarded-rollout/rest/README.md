@@ -2,7 +2,7 @@
 
 Shell scripts to create the highlight flag, guardrail metrics, and inspect guarded-rollout state via the LaunchDarkly REST API.
 
-> In this example, we have a guarded rollout over **12 minutes** in **four equal stages**: **10%**, **20%**, **30%**, and **50%** of users receive the green highlight.
+> In this example, we have a guarded rollout over **4 minutes** in **four equal stages**: **10%**, **20%**, **30%**, and **50%** of users receive the green highlight. Each stage lasts **1 minute**.
 
 Configure the three guardrail metrics with `./create-metrics.sh`, then run `./configure-guarded-rollout.sh` to prepare targeting JSON and complete the guarded rollout in the LaunchDarkly UI.
 
@@ -39,7 +39,7 @@ chmod +x *.sh
 ./get-guarded-rollout.sh
 
 # Or simulate percentages without guarded-rollout monitoring:
-./start-guarded-rollout.sh          # runs ~12 minutes
+./start-guarded-rollout.sh          # runs ~4 minutes
 
 # Or set percentages manually:
 ./set-rollout-percent.sh 10

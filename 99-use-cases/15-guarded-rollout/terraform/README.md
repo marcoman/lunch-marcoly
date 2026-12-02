@@ -4,7 +4,7 @@ Provisions `enable-grid-selection-highlight` as a **string** flag and the three 
 
 The flag is **off** in the target environment by default. Use `./rest/start-guarded-rollout.sh` or the LaunchDarkly UI to begin the guarded rollout after apply.
 
-> In this example, we have a guarded rollout over **12 minutes** in **four equal stages**: **10%**, **20%**, **30%**, and **50%** of users receive the green highlight.
+> In this example, we have a guarded rollout over **4 minutes** in **four equal stages**: **10%**, **20%**, **30%**, and **50%** of users receive the green highlight. Each stage lasts **1 minute**.
 
 ## Environment variables
 

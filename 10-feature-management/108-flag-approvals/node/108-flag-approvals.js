@@ -95,7 +95,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/api/approval") {
       await readJson(req);
-      return sendJson(res, 200, await requestApproval());
+      return sendJson(res, 200, await requestApproval("108-flag-approvals[node]"));
     }
     if (req.method === "POST" && url.pathname === "/api/approval/apply") {
       const body = await readJson(req);

@@ -9,19 +9,19 @@
       "stages": [
         {
           "rolloutWeight": 10000,
-          "monitoringWindowMilliseconds": 180000
+          "monitoringWindowMilliseconds": 60000
         },
         {
           "rolloutWeight": 20000,
-          "monitoringWindowMilliseconds": 180000
+          "monitoringWindowMilliseconds": 60000
         },
         {
           "rolloutWeight": 30000,
-          "monitoringWindowMilliseconds": 180000
+          "monitoringWindowMilliseconds": 60000
         },
         {
           "rolloutWeight": 50000,
-          "monitoringWindowMilliseconds": 180000
+          "monitoringWindowMilliseconds": 60000
         }
       ],
       "metrics": [

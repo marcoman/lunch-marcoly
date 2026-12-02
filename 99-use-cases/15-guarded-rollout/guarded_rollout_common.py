@@ -7,7 +7,7 @@ import os
 import urllib.error
 import urllib.request
 
-# In this example, we have a guarded rollout over 12 minutes in four equal
+# In this example, we have a guarded rollout over 4 minutes in four equal
 # stages: 10%, 20%, 30%, and 50% of users receive the green highlight.
 
 # LaunchDarkly capability: Guarded rollout with metric guardrails
@@ -20,8 +20,8 @@ FLAG_KEY = "enable-grid-selection-highlight"
 ROLLOUT_COLOR = "green"
 BASELINE_COLOR = "none"
 
-# Four equal segments over 12 minutes (3 minutes each).
-ROLLOUT_DURATION_MINUTES = 12
+# Four equal segments over 4 minutes (1 minute each).
+ROLLOUT_DURATION_MINUTES = 4
 ROLLOUT_STAGE_COUNT = 4
 STAGE_DURATION_SECONDS = (ROLLOUT_DURATION_MINUTES * 60) // ROLLOUT_STAGE_COUNT
 ROLLOUT_PERCENTAGES = [10, 20, 30, 50]
@@ -399,13 +399,17 @@ def query_rollout_state() -> dict[str, object]:
 
     green_percent = _green_percent_from_fallthrough(flag, fallthrough)
     if green_percent is None:
+        values = _variation_values(flag)
+        index = fallthrough.get("variation")
+        served = values[index] if isinstance(index, int) and 0 <= index < len(values) else None
         return {
             "on": True,
-            "rolloutType": "unknown",
+            "rolloutType": "fixed" if served else "unknown",
             "guardedStatus": None,
             "greenPercent": None,
             "stage": None,
             "stageTarget": None,
+            "fallthroughValue": served,
             "source": "api",
         }
 

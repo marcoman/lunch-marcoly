@@ -12,9 +12,9 @@ METRIC_KEY_LATENCY="grid-nav-latency"
 METRIC_KEY_ERROR_RATE="grid-highlight-error-rate"
 METRIC_KEY_MOVEMENT="grid-nav-movement"
 
-# Four equal segments over 12 minutes (3 minutes each).
+# Four equal segments over 4 minutes (1 minute each).
 ROLLOUT_PERCENTAGES=(10 20 30 50)
-DEFAULT_STAGE_SECONDS=180
+DEFAULT_STAGE_SECONDS=60
 BETA_API_VERSION="beta"
 BASELINE_COLOR="none"
 ROLLOUT_COLOR="green"

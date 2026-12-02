@@ -2,7 +2,7 @@
 
 Gradually release a **grid selection highlight** using a **guarded rollout** on one LaunchDarkly flag — `enable-grid-selection-highlight`.
 
-> In this example, we have a guarded rollout over **12 minutes** in **four equal stages**: **10%**, **20%**, **30%**, and **50%** of users receive the green highlight. Each stage lasts **3 minutes**.
+> In this example, we have a guarded rollout over **4 minutes** in **four equal stages**: **10%**, **20%**, **30%**, and **50%** of users receive the green highlight. Each stage lasts **1 minute**.
 
 See [application.md](application.md) for the full specification.
 
@@ -28,10 +28,10 @@ When the flag serves **`green`**, the application simulates real-world release r
 
 | Rollout stage | Green traffic | What most users see |
 |---------------|---------------|---------------------|
-| Stage 1 (0–3 min) | 10% | ~1 in 10 usernames get green + guardrails |
-| Stage 2 (3–6 min) | 20% | ~1 in 5 get green |
-| Stage 3 (6–9 min) | 30% | ~3 in 10 get green |
-| Stage 4 (9–12 min) | 50% | Half get green |
+| Stage 1 (0–1 min) | 10% | ~1 in 10 usernames get green + guardrails |
+| Stage 2 (1–2 min) | 20% | ~1 in 5 get green |
+| Stage 3 (2–3 min) | 30% | ~3 in 10 get green |
+| Stage 4 (3–4 min) | 50% | Half get green |
 
 LaunchDarkly assigns each username (context key) to a bucket. As the percentage increases, more buckets receive `green`. Users who already have green keep it.
 
@@ -92,7 +92,7 @@ Example output:
 Test: 15-guarded-rollout-monitor
 Flag: enable-grid-selection-highlight
 
-Guarded rollout: 12 minutes, 4 equal stages (3 min each)
+Guarded rollout: 4 minutes, 4 equal stages (1 min each)
   ...
 
 Monitoring every 30s — 20 exercises per batch.
@@ -132,7 +132,7 @@ The script creates the three guardrail metrics (if needed), turns the flag on wi
 | From | `none` (no highlight — fallback for users not yet in rollout) |
 | To | `green` |
 | Context kind | `user` |
-| Duration | 12 minutes (4 stages × 3 minutes) |
+| Duration | 4 minutes (4 stages × 1 minute) |
 | Stages | 10%, 20%, 30%, 50% |
 | Metrics | `grid-nav-latency`, `grid-highlight-error-rate`, `grid-nav-movement` |
 | Auto-rollback | enabled |
@@ -148,7 +148,7 @@ Or configure manually in the UI:
    - **From:** `none` (No highlight)
    - **To:** `green` (Green)
    - **Context kind:** `user`
-   - **Custom duration:** 12 minutes
+   - **Custom duration:** 4 minutes
    - **4 stages:** 10%, 20%, 30%, 50%
 7. Add **guardrail metrics** (create with `./rest/create-metrics.sh` or Terraform, then attach in the UI):
 

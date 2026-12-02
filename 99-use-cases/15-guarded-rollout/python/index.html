@@ -100,6 +100,29 @@
     body.highlight-on .color-blue { color: #64b5f6; }
     body.highlight-on .color-green { color: #81c784; }
     body.highlight-on .color-purple { color: #ce93d8; }
+    #shell { display: none; height: 100vh; grid-template-columns: minmax(0, 1fr) min(28rem, 44vw); }
+    body.lab #shell { display: grid; }
+    body.lab { margin: 0; max-width: none; height: 100%; }
+    #grid-screen { padding: 1.5rem 1.25rem; overflow: auto; outline: 0; }
+    .ld-rail { min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: #2d2d3d; color: #e8e8ec; border-left: 1px solid #4a4a5c; }
+    .ld-rail-header { padding: 0.85rem 1.1rem 0; }
+    .ld-rail-header h2 { margin: 0; font-size: 1.05rem; }
+    .ld-tabs { display: flex; gap: 0.35rem; padding: 0.65rem 1.1rem 0; border-bottom: 1px solid #4a4a5c; }
+    .ld-tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: #9a9aab; padding: 0.55rem 0.7rem; }
+    .ld-tab.active { color: #e8e8ec; border-bottom-color: #64b5f6; font-weight: 700; }
+    .ld-rail-body { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.1rem; }
+    .ld-section { display: none; }
+    .ld-section.active { display: block; }
+    .ld-about-p { font-size: 0.86rem; line-height: 1.45; }
+    .block-title { margin: 0 0 0.4rem; color: #64b5f6; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .status { border: 1px solid #4a4a5c; border-radius: 8px; background: #1f1f2d; padding: 0.7rem; font-size: 0.82rem; line-height: 1.45; margin: 0.4rem 0 0.8rem; }
+    .ld-rail table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .ld-rail td { padding: 0.28rem 0.2rem; border-bottom: 1px solid #4a4a5c; }
+    .ld-rail tr.current td { color: #81c784; font-weight: 700; }
+    .ld-rail a { color: #90caf9; }
+    .guard { display: flex; justify-content: space-between; gap: 0.6rem; margin: 0.25rem 0; }
+    .guard .fail { color: #ef9a9a; }
+    .guard .pass { color: #a5d6a7; }
   </style>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%3E%3Cpath%20d%3D%22M%202.6%201.4%20L%202.6%2010.6%20M%202.6%202%20L%209.6%202%20L%208.1%204.3%20L%209.6%206.6%20L%202.6%206.6%22%20fill%3D%22none%22%20stroke%3D%22%233d8fd1%22%20stroke-width%3D%221.3%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
 </head>
@@ -113,17 +136,44 @@
     <button id="login-btn" type="button">Continue</button>
   </section>
 
-  <section id="grid-screen" class="hidden" tabindex="0">
-    <div class="header">
-      <div class="app-banner"><svg class="ld-mark" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true" focusable="false" style="vertical-align:-2px;margin-right:.35rem"><path d="M 2.6 1.4 L 2.6 10.6 M 2.6 2 L 9.6 2 L 8.1 4.3 L 9.6 6.6 L 2.6 6.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>15-guarded-rollout[python]</div>
-      <div>Name: <span id="hdr-name"></span><span id="hdr-label"></span></div>
-      <div>Flag value: <span id="hdr-flag-value"></span></div>
-      <div>Current position: <span id="hdr-current"></span></div>
-      <div>Previous position: <span id="hdr-previous"></span></div>
-    </div>
-    <div id="grid" class="grid" aria-label="3 by 3 grid"></div>
-    <p class="hint">Toggle the flag in LaunchDarkly (UI or curl) — changes appear within ~1s. Arrow keys / WASD to move; L to log out, Q to quit.</p>
-  </section>
+  <div id="shell">
+    <section id="grid-screen" tabindex="0">
+      <div class="header">
+        <div class="app-banner"><svg class="ld-mark" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true" focusable="false" style="vertical-align:-2px;margin-right:.35rem"><path d="M 2.6 1.4 L 2.6 10.6 M 2.6 2 L 9.6 2 L 8.1 4.3 L 9.6 6.6 L 2.6 6.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>15-guarded-rollout[python]</div>
+        <div>Name: <span id="hdr-name"></span><span id="hdr-label"></span></div>
+        <div>Flag value: <span id="hdr-flag-value"></span></div>
+        <div>Current position: <span id="hdr-current"></span></div>
+        <div>Previous position: <span id="hdr-previous"></span></div>
+      </div>
+      <div id="grid" class="grid" aria-label="3 by 3 grid"></div>
+      <p class="hint">Arrows or WASD move. L logs out. Q quits. The drawer shows the stage and this session's guardrails.</p>
+    </section>
+    <aside class="ld-rail" aria-label="LaunchDarkly lab">
+      <div class="ld-rail-header"><h2><svg class="ld-mark" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true" focusable="false"><path d="M 2.6 1.4 L 2.6 10.6 M 2.6 2 L 9.6 2 L 8.1 4.3 L 9.6 6.6 L 2.6 6.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>LaunchDarkly · lab</h2></div>
+      <div class="ld-tabs" role="tablist">
+        <button type="button" class="ld-tab active" data-tab="rollout" role="tab" aria-selected="true">Rollout</button>
+        <button type="button" class="ld-tab" data-tab="about" role="tab" aria-selected="false">About</button>
+      </div>
+      <div class="ld-rail-body">
+        <section id="tab-rollout" class="ld-section active">
+          <p class="block-title">Stage</p>
+          <div id="rollout-status" class="status">Waiting for login.</div>
+          <table id="stage-table"><tbody></tbody></table>
+          <p class="block-title">This context</p>
+          <div id="context-status" class="status">Log in to evaluate.</div>
+          <p class="block-title">This session</p>
+          <div id="guard-status" class="status">Guardrails run when this context receives green.</div>
+        </section>
+        <section id="tab-about" class="ld-section">
+          <p class="block-title">About</p>
+          <p class="ld-about-p">One string flag, <code>enable-grid-selection-highlight</code>, releases a green highlight through a guarded rollout. Four minutes, four stages of one minute: 10%, 20%, 30%, then 50% of user contexts receive <code>green</code>. Everyone else stays <code>none</code>.</p>
+          <p class="ld-about-p">A guarded rollout is a progressive rollout that watches metrics. This lab simulates three guardrails only while the flag serves green. Latency is a random 0–1000 ms sample on each move, and the session fails if more than 10% of those samples are at least 200 ms. Error rate is a 5% chance the selected cell paints the wrong color, and any wrong color fails. Movement passes once this session has at least one move.</p>
+          <p class="ld-about-p">The Rollout tab shows the stage LaunchDarkly is on, the variation for this username, and those three session counts. The grid stays visible while the tabs change. Start the rollout with <code>rest/configure-guarded-rollout.sh</code> and the LaunchDarkly UI. <code>rest/stop-rollout.sh</code> turns the flag off.</p>
+          <p class="ld-about-p"><a href="https://launchdarkly.com/docs/home/releases/guarded-rollouts">Guarded rollouts</a></p>
+        </section>
+      </div>
+    </aside>
+  </div>
 
   <script>
     const ROWS = ["t", "m", "b"];
@@ -134,11 +184,15 @@
     let col = 1;
     let previous = null;
     let pollTimer = null;
+    let rolloutTimer = null;
     let highlight = {
       highlightColor: "none",
       flagValue: "none",
       colorLabel: "(no-color)",
     };
+    let displayColor = "none";
+    let session = { moves: 0, slow: 0, colorErrors: 0, lastLatency: null };
+    const WRONG_COLORS = ["yellow", "red", "blue", "purple"];
 
     function formatPos(r, c) {
       return `${ROWS[r]}/${COLS[c]}`;
@@ -156,8 +210,10 @@
         );
         if (!res.ok) return;
         highlight = await res.json();
+        if (highlight.highlightColor !== "green") displayColor = highlight.highlightColor || "none";
         applyTheme();
         renderGrid();
+        paintContext();
       } catch (_) {
         /* keep last-known values */
       }
@@ -205,8 +261,9 @@
           let cls = "cell";
           if (selected) {
             cls += " selected";
-            if (highlightColor && highlightColor !== "none") {
-              cls += ` highlight-${highlightColor}`;
+            const painted = displayColor && displayColor !== "none" ? displayColor : highlightColor;
+            if (painted && painted !== "none") {
+              cls += ` highlight-${painted}`;
             }
           }
           cell.className = cls;
@@ -221,11 +278,117 @@
         clearInterval(pollTimer);
         pollTimer = null;
       }
+      if (rolloutTimer) {
+        clearInterval(rolloutTimer);
+        rolloutTimer = null;
+      }
     }
 
     function startPolling() {
       stopPolling();
       pollTimer = setInterval(loadHighlight, 500);
+      rolloutTimer = setInterval(loadRollout, 5000);
+    }
+
+    function stageLabel(state) {
+      if (!state || !state.configured) {
+        const missing = (state && state.missing) || [];
+        if (missing.length) return "Stage needs " + missing.join(", ") + ".";
+        return (state && state.error) || "Stage is unavailable.";
+      }
+      if (!state.on) return "Stage 0. The flag is off. Green traffic is 0%.";
+      const current = state.greenPercent == null ? "" : " Current green is " + Math.round(state.greenPercent) + "%.";
+      if (state.rolloutType === "guarded") {
+        const status = state.guardedStatus ? " Status " + state.guardedStatus + "." : "";
+        if (state.stage == null) return "Guarded rollout is active." + current + status;
+        return "Stage " + state.stage + " targets " + state.stageTarget + "%." + current + status;
+      }
+      if (state.rolloutType === "guarded-configured") {
+        return "A guarded rollout is configured and has not started." + current;
+      }
+      if (state.rolloutType === "percentage") {
+        return "This is a percentage rollout, not a guarded rollout." + current;
+      }
+      if (state.fallthroughValue) {
+        return "The flag is on and serves " + state.fallthroughValue + " to every context. This is not a guarded rollout.";
+      }
+      return "Flag is on." + current;
+    }
+
+    function paintRollout(state) {
+      document.getElementById("rollout-status").textContent = stageLabel(state);
+      const body = document.querySelector("#stage-table tbody");
+      const percentages = (state && state.percentages) || [10, 20, 30, 50];
+      const seconds = (state && state.stageSeconds) || 60;
+      body.innerHTML = "";
+      percentages.forEach((pct, index) => {
+        const stage = index + 1;
+        const start = index * seconds;
+        const end = (index + 1) * seconds;
+        const rowEl = document.createElement("tr");
+        const current = state && state.configured && state.on && state.rolloutType === "guarded" && state.stage === stage;
+        if (current) rowEl.className = "current";
+        const clock = (value) => String(Math.floor(value / 60)).padStart(2, "0") + ":00";
+        rowEl.innerHTML = "<td>Stage " + stage + "</td><td>" + clock(start) + "–" + clock(end) + "</td><td>" + pct + "%</td>";
+        body.appendChild(rowEl);
+      });
+    }
+
+    async function loadRollout() {
+      try {
+        const res = await fetch("/api/rollout");
+        if (!res.ok) return;
+        paintRollout(await res.json());
+      } catch (_) {
+        /* keep the last stage */
+      }
+    }
+
+    function paintContext() {
+      const served = highlight.flagValue || "none";
+      const node = document.getElementById("context-status");
+      if (served === "green" && displayColor !== "green") {
+        node.textContent = username + " received green. This move painted " + displayColor + ".";
+        return;
+      }
+      node.textContent = username + " received " + served + ".";
+    }
+
+    function paintGuardrails() {
+      const node = document.getElementById("guard-status");
+      const served = highlight.flagValue || highlight.highlightColor || "none";
+      if (served !== "green") {
+        node.textContent = "Guardrails run when this context receives green.";
+        return;
+      }
+      const moves = session.moves;
+      const latency = moves ? (session.slow / moves > 0.1 ? "fail" : "pass") : "waiting";
+      const errors = session.colorErrors ? "fail" : (moves ? "pass" : "waiting");
+      const movement = moves >= 1 ? "pass" : "waiting";
+      const last = session.lastLatency == null ? "" : " Last sample " + session.lastLatency + " ms.";
+      node.innerHTML =
+        '<div class="guard"><span>Latency</span><span class="' + latency + '">' + session.slow + "/" + moves + " ≥ 200 ms · " + latency + "</span></div>" +
+        '<div class="guard"><span>Error rate</span><span class="' + errors + '">' + session.colorErrors + " wrong · " + errors + "</span></div>" +
+        '<div class="guard"><span>Movement</span><span class="' + movement + '">' + moves + " moves · " + movement + "</span></div>" +
+        "<div>" + last + "</div>";
+    }
+
+    function recordMove() {
+      const served = highlight.highlightColor === "green" || highlight.flagValue === "green";
+      if (!served) {
+        displayColor = highlight.highlightColor || "none";
+        return;
+      }
+      session.moves += 1;
+      const latency = Math.floor(Math.random() * 1001);
+      session.lastLatency = latency;
+      if (latency >= 200) session.slow += 1;
+      if (Math.random() < 0.05) {
+        displayColor = WRONG_COLORS[Math.floor(Math.random() * WRONG_COLORS.length)];
+        session.colorErrors += 1;
+      } else {
+        displayColor = "green";
+      }
     }
 
     function logout() {
@@ -235,10 +398,11 @@
       col = 1;
       previous = null;
       highlight = { highlightColor: "none", flagValue: "none", colorLabel: "(no-color)" };
-      document.body.classList.remove("highlight-on");
+      document.body.classList.remove("highlight-on", "lab");
+      displayColor = "none";
+      session = { moves: 0, slow: 0, colorErrors: 0, lastLatency: null };
       document.getElementById("username").value = "";
       document.getElementById("login-error").classList.add("hidden");
-      document.getElementById("grid-screen").classList.add("hidden");
       document.getElementById("login-screen").classList.remove("hidden");
       document.getElementById("username").focus();
     }
@@ -256,9 +420,13 @@
       previous = null;
       highlight = { highlightColor: "none", flagValue: "none", colorLabel: "(no-color)" };
       document.getElementById("login-screen").classList.add("hidden");
-      document.getElementById("grid-screen").classList.remove("hidden");
+      document.body.classList.add("lab");
+      displayColor = "none";
+      session = { moves: 0, slow: 0, colorErrors: 0, lastLatency: null };
       renderGrid();
+      paintGuardrails();
       await loadHighlight();
+      await loadRollout();
       startPolling();
       document.getElementById("grid-screen").focus();
     }
@@ -290,13 +458,31 @@
         logout();
         return;
       }
-      if (e.key === "ArrowUp" || key === "w") tryMove(-1, 0);
-      else if (e.key === "ArrowDown" || key === "s") tryMove(1, 0);
-      else if (e.key === "ArrowLeft" || key === "a") tryMove(0, -1);
-      else if (e.key === "ArrowRight" || key === "d") tryMove(0, 1);
+      let moved = false;
+      if (e.key === "ArrowUp" || key === "w") moved = tryMove(-1, 0);
+      else if (e.key === "ArrowDown" || key === "s") moved = tryMove(1, 0);
+      else if (e.key === "ArrowLeft" || key === "a") moved = tryMove(0, -1);
+      else if (e.key === "ArrowRight" || key === "d") moved = tryMove(0, 1);
       else return;
       e.preventDefault();
+      if (!moved) return;
+      recordMove();
       renderGrid();
+      paintContext();
+      paintGuardrails();
+    });
+
+    document.querySelectorAll(".ld-tab").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".ld-tab").forEach((item) => {
+          const on = item === button;
+          item.classList.toggle("active", on);
+          item.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        document.querySelectorAll(".ld-section").forEach((section) => {
+          section.classList.toggle("active", section.id === "tab-" + button.dataset.tab);
+        });
+      });
     });
   </script>
 </body>

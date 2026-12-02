@@ -6,7 +6,7 @@ This document defines **15-guarded-rollout** under [99-use-cases](../README.md).
 
 Release a **grid selection highlight** to production gradually using a **guarded rollout** on a single string flag — `enable-grid-selection-highlight`, with simulated guardrail metrics in the application and test harness.
 
-> In this example, we have a guarded rollout over **12 minutes** in **four equal stages**: **10%**, **20%**, **30%**, and **50%** of users receive the green highlight. Each stage lasts **3 minutes**.
+> In this example, we have a guarded rollout over **4 minutes** in **four equal stages**: **10%**, **20%**, **30%**, and **50%** of users receive the green highlight. Each stage lasts **1 minute**.
 
 Baseline grid navigator behavior is defined in [00-reference-feature/application.md](../../00-reference-feature/application.md).
 
@@ -22,10 +22,10 @@ Baseline grid navigator behavior is defined in [00-reference-feature/application
 
 | Stage | Time (from start) | Green traffic |
 |-------|-------------------|---------------|
-| 1 | 0:00 – 3:00 | 10% |
-| 2 | 3:00 – 6:00 | 20% |
-| 3 | 6:00 – 9:00 | 30% |
-| 4 | 9:00 – 12:00 | 50% |
+| 1 | 0:00 – 1:00 | 10% |
+| 2 | 1:00 – 2:00 | 20% |
+| 3 | 2:00 – 3:00 | 30% |
+| 4 | 3:00 – 4:00 | 50% |
 
 ### Guardrail metrics
 
@@ -86,7 +86,7 @@ After [terraform/](terraform/) or [rest/](rest/) provisioning:
 ## Acceptance criteria
 
 - [ ] Provisioning creates the string flag and leaves it **off**
-- [ ] `./rest/start-guarded-rollout.sh` advances through 10/20/30/50% over 12 minutes (simulated percentages)
+- [ ] `./rest/start-guarded-rollout.sh` advances through 10/20/30/50% over 4 minutes (simulated percentages)
 - [ ] `./rest/get-guarded-rollout.sh` reports active guarded rollout when configured in the UI
 - [ ] Monitor script detects guarded rollout via `expand=guardedRollout`
 - [ ] Python console applies latency delay and occasional color errors when flag serves `green`

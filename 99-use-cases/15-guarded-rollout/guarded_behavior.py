@@ -1,7 +1,7 @@
 """Simulated guarded-release behavior when the highlight flag serves green.
 
-In this example, guarded rollout adds metric checks on top of the 15-minute
-progressive schedule (10%, 20%, 30%, 50% green highlight):
+In this example, guarded rollout adds metric checks on top of the 4-minute
+schedule (10%, 20%, 30%, 50% green highlight, one minute each):
 
 - Latency: navigation delay 0–1000 ms; threshold 200 ms (max 10% of moves may exceed)
 - Error rate: 5% chance of incorrect highlight color; threshold 0% (any error fails)

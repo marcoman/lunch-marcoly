@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run the full 15-minute guarded rollout schedule via REST percentage updates.
+# Run the full 4-minute guarded rollout schedule via REST percentage updates.
 #
 # NOTE: This simulates stage percentages only. For a real guarded rollout with
 # metric monitoring and auto-rollback, use ./configure-guarded-rollout.sh instead.
 #
-# In this example, we have a guarded rollout over 12 minutes in four equal
+# In this example, we have a guarded rollout over 4 minutes in four equal
 # stages: 10%, 20%, 30%, and 50% of users receive the green highlight.
 
 set -euo pipefail
@@ -13,11 +13,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh
 source "${SCRIPT_DIR}/common.sh"
 
-STAGE_SECONDS="${STAGE_SECONDS:-180}"
+STAGE_SECONDS="${STAGE_SECONDS:-60}"
 PERCENTAGES=(10 20 30 50)
+total_minutes=$((STAGE_SECONDS * ${#PERCENTAGES[@]} / 60))
 
 echo "Guarded rollout schedule for ${FLAG_KEY}:"
-echo "  Duration: 12 minutes (${STAGE_SECONDS}s per stage)"
+echo "  Duration: ${total_minutes} minutes (${STAGE_SECONDS}s per stage)"
 for i in "${!PERCENTAGES[@]}"; do
   start=$((i * STAGE_SECONDS / 60))
   end=$(((i + 1) * STAGE_SECONDS / 60))

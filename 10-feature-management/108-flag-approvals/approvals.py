@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -94,16 +95,32 @@ def _request(
         raise RuntimeError(f"LaunchDarkly request failed: {exc.reason}") from exc
 
 
+def _activity_comment(item: dict[str, Any]) -> str | None:
+    """The newest review whose kind is comment. That is the activity line."""
+    reviews = item.get("allReviews")
+    if not isinstance(reviews, list):
+        return None
+    text = None
+    for review in reviews:
+        if isinstance(review, dict) and review.get("kind") == "comment" and review.get("comment"):
+            text = str(review["comment"])
+    return text
+
+
 def _summary(item: dict[str, Any]) -> dict[str, Any]:
     """The fields the rail shows. No member ids."""
     applied = item.get("appliedDate") is not None or item.get("status") == "completed"
-    return {
+    summary = {
         "id": item.get("_id"),
         "reviewStatus": item.get("reviewStatus") or "pending",
         "status": item.get("status") or "pending",
         "applied": bool(applied),
         "description": item.get("description") or DESCRIPTION,
     }
+    comment = _activity_comment(item)
+    if comment:
+        summary["comment"] = comment
+    return summary
 
 
 def _current_request(items: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -183,11 +200,19 @@ def _next_description() -> str:
     return f"{DESCRIPTION} · {nxt}"
 
 
-def request_approval() -> dict[str, Any]:
+def request_comment(source: str) -> str:
+    """Comment stored on the approval: which 10/108 app asked, and the local time."""
+    stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %z")
+    return f"10/108 {source} · {stamp}"
+
+
+def request_approval(source: str = "108-flag-approvals[python]") -> dict[str, Any]:
     """Ask for approval to turn the flag on. Reuse a request that is already open.
 
     LaunchDarkly: approval request · semantic patch turnFlagOn
+    The activity comment is a review whose kind is comment.
     https://launchdarkly.com/docs/api/approvals/post-approval-request-for-a-flag
+    https://launchdarkly.com/docs/api/approvals/post-approval-request-review-for-a-flag
     """
     current = approval_state()
     existing = current.get("request") or {}
@@ -198,26 +223,48 @@ def request_approval() -> dict[str, Any]:
         }]
         return current
     cfg = api_config()
+    if not cfg["configured"]:
+        raise RuntimeError("Approvals need " + ", ".join(cfg["missing"]) + ".")
     description = _next_description()
+    comment = request_comment(source)
     created = _request(
         "POST",
         _flag_path(cfg),
         {
             "description": description,
-            "comment": "108-flag-approvals",
+            "comment": comment,
             "instructions": [{"kind": "turnFlagOn"}],
         },
         semantic=True,
     )
     summary = _summary(created)
+    steps = [{
+        "where": "LaunchDarkly",
+        "text": f"POST approval-requests · turnFlagOn · {description} · review {summary['reviewStatus']}",
+    }]
+    try:
+        reviewed = _request(
+            "POST",
+            f"{_flag_path(cfg)}/{summary['id']}/reviews",
+            {"kind": "comment", "comment": comment},
+        )
+        if isinstance(reviewed, dict):
+            summary = _summary(reviewed)
+        summary["comment"] = comment
+        steps.append({
+            "where": "LaunchDarkly",
+            "text": "POST reviews · kind comment",
+        })
+    except RuntimeError as exc:
+        steps.append({
+            "where": "LaunchDarkly",
+            "text": f"POST reviews · kind comment · {exc}",
+        })
     return {
         **cfg,
         "ok": True,
         "request": summary,
-        "steps": [{
-            "where": "LaunchDarkly",
-            "text": f"POST approval-requests · turnFlagOn · {description} · review {summary['reviewStatus']}",
-        }],
+        "steps": steps,
     }
 
 

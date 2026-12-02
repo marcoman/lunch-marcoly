@@ -49,8 +49,18 @@ sealed class Approvals
         return config;
     }
 
+    /// <summary>Comment stored on the approval: which 10/108 app asked, and the local time.</summary>
+    public static string RequestComment(string source)
+    {
+        var now = DateTimeOffset.Now;
+        var stamp = now.ToString("yyyy-MM-dd HH:mm:ss ") + now.ToString("zzz").Replace(":", "");
+        return $"10/108 {source} · {stamp}";
+    }
+
     /// <summary>LaunchDarkly: approval request · semantic patch turnFlagOn.</summary>
-    public async Task<Dictionary<string, object?>> RequestAsync()
+    public Task<Dictionary<string, object?>> RequestAsync() => RequestAsync("108-flag-approvals[dotnet]");
+
+    public async Task<Dictionary<string, object?>> RequestAsync(string source)
     {
         var current = await StateAsync();
         if (current["request"] is Dictionary<string, object?> existing
@@ -67,18 +77,22 @@ sealed class Approvals
             };
             return current;
         }
+        var ready = ApiConfig();
+        if (ready["configured"] is not true)
+        {
+            var missing = ready["missing"] as List<string> ?? [];
+            throw new InvalidOperationException("Approvals need " + string.Join(", ", missing) + ".");
+        }
         var description = NextDescription();
-        var created = await SendAsync(HttpMethod.Post, FlagPath(ApiConfig()), new JsonObject
+        var comment = RequestComment(source);
+        var created = await SendAsync(HttpMethod.Post, FlagPath(ready), new JsonObject
         {
             ["description"] = description,
-            ["comment"] = "108-flag-approvals",
+            ["comment"] = comment,
             ["instructions"] = new JsonArray { new JsonObject { ["kind"] = "turnFlagOn" } },
         }, semantic: true);
         var row = Summary(created as JsonObject ?? new JsonObject());
-        var result = ApiConfig();
-        result["ok"] = true;
-        result["request"] = row;
-        result["steps"] = new List<Dictionary<string, string>>
+        var steps = new List<Dictionary<string, string>>
         {
             new()
             {
@@ -86,6 +100,29 @@ sealed class Approvals
                 ["text"] = $"POST approval-requests · turnFlagOn · {description} · review {row["reviewStatus"]}",
             },
         };
+        try
+        {
+            var reviewed = await SendAsync(
+                HttpMethod.Post,
+                $"{FlagPath(ready)}/{Uri.EscapeDataString(row["id"] as string ?? "")}/reviews",
+                new JsonObject
+                {
+                    ["kind"] = "comment",
+                    ["comment"] = comment,
+                },
+                semantic: false);
+            if (reviewed is JsonObject reviewedObject) row = Summary(reviewedObject);
+            row["comment"] = comment;
+            steps.Add(Step("LaunchDarkly", "POST reviews · kind comment"));
+        }
+        catch (Exception exception)
+        {
+            steps.Add(Step("LaunchDarkly", $"POST reviews · kind comment · {exception.Message}"));
+        }
+        var result = ApiConfig();
+        result["ok"] = true;
+        result["request"] = row;
+        result["steps"] = steps;
         return result;
     }
 
@@ -232,7 +269,7 @@ sealed class Approvals
     {
         var status = Text(item["status"]) ?? "pending";
         var applied = item["appliedDate"] != null || status == "completed";
-        return new Dictionary<string, object?>
+        var row = new Dictionary<string, object?>
         {
             ["id"] = Text(item["_id"]),
             ["reviewStatus"] = Text(item["reviewStatus"]) ?? "pending",
@@ -240,6 +277,23 @@ sealed class Approvals
             ["applied"] = applied,
             ["description"] = Text(item["description"]) ?? Description,
         };
+        var comment = ActivityComment(item);
+        if (comment.Length > 0) row["comment"] = comment;
+        return row;
+    }
+
+    private static string ActivityComment(JsonObject item)
+    {
+        if (item["allReviews"] is not JsonArray reviews) return "";
+        var text = "";
+        foreach (var review in reviews)
+        {
+            if (review is not JsonObject row) continue;
+            if (Text(row["kind"]) != "comment") continue;
+            var comment = Text(row["comment"]);
+            if (!string.IsNullOrEmpty(comment)) text = comment;
+        }
+        return text;
     }
 
     private static string? Text(JsonNode? node) =>

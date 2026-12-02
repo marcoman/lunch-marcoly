@@ -38,7 +38,7 @@ app.MapPost("/api/approval", async (HttpContext context) =>
     try
     {
         await ReadObjectAsync(context);
-        return Results.Json(await approvals.RequestAsync());
+        return Results.Json(await approvals.RequestAsync("108-flag-approvals[dotnet]"));
     }
     catch (Exception exception)
     {

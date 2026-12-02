@@ -137,7 +137,7 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             body = _read_json(self)
             if path == "/api/approval":
-                _json(self, 200, request_approval())
+                _json(self, 200, request_approval("108-flag-approvals[python]"))
                 return
             if path == "/api/approval/apply":
                 _json(self, 200, apply_approval(str(body.get("id") or "")))
