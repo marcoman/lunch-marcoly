@@ -57,6 +57,8 @@ Run the script from inside a clone of your private repo. Set `LAB` to the path o
 
 In a terminal, the script bolds its labels (`PR:`, `check:`, `status:`) and highlights the commands you paste into GitHub, such as `@launchdarkly approve flag`. Set `NO_COLOR=1` to turn that off. Piped output stays plain text.
 
+Optional: to watch these steps happen, start the [monitor](../monitor/) in a second terminal, from the same clone. It shows the pull request, the checks, the plan, and the flag as a timeline, with this app in a frame beside it. It only reads.
+
 ```bash
 git clone git@github.com:YOUR_OWNER/YOUR_REPO.git
 cd YOUR_REPO

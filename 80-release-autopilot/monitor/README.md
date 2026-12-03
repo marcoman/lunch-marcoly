@@ -1,63 +1,133 @@
 # monitor
 
-**Status: stub — not implemented yet.**
+A read-only companion for the 80 series. It watches your private GitHub repo and your LaunchDarkly project, and draws what Release Autopilot is doing: a timeline of events, the current state of the pull request, the checks, the plan, and the flag, and the pull request's commits as short diffs. The 801 app sits beside it in a frame, so the cause and the effect share one screen.
 
-A read-only companion for the whole 80 series. It watches your private GitHub
-repo and your LaunchDarkly project, and draws what Release Autopilot is doing:
-a timeline rail of events, plus the current state of the PR, the checks, the
-proposal, and the flag.
+**Status: version 1, built. It covers 801.** It is not an example and it has no number.
 
-It is not an example and it has no number. It sits beside the 801 baseline app
-so the app and the monitor can share one screen.
-
-Keywords: **Release Autopilot** · **pull request checks** · **auto-flagging** ·
-**feature flags** · **flag status** · **audit log** · **timeline**
+Keywords: **Release Autopilot** · **pull request checks** · **auto-flagging** · **feature flags** · **flag status** · **audit log** · **timeline**
 
 Docs: [Release Autopilot](https://launchdarkly.com/docs/home/release-autopilot)
 
-## Intended aha
+## The idea
 
-Release Autopilot works in GitHub and LaunchDarkly, away from the app. The
-monitor puts both in one place, so a person can see the cause (a PR, a comment,
-a check) next to the effect (a flag, a toggle, a release).
+Release Autopilot works in GitHub and LaunchDarkly, away from your app. You comment on a pull request, a check runs, a flag appears, and the app changes later. The monitor puts the cause (a PR, a comment, a check) next to the effect (a flag, a toggle). It only reads. The scripts and you do the acting. It never approves, merges, or toggles.
 
-## Direction
+## What you see
 
-- Read-only. The scripts act. The monitor never approves, merges, or toggles.
-- Python standard library, plus `gh` for GitHub. LaunchDarkly reads use the REST
-  API with `LD_ACCESS_TOKEN`. Keys stay on your machine, server-side, and never
-  go to the browser.
-- Poll every few seconds. There are no webhooks, because the monitor runs
-  locally.
-- Rail events: PR opened, the three `LaunchDarkly /` checks, the proposal
-  outcome, `approve flag`, the LaunchDarkly[bot] commit, merge, flag created,
-  flag on or off. Sources: PR, check runs, comments, the flag, and the audit log.
-- A Changes panel: the PR's own commits, your change and LaunchDarkly's flag
-  commit, as short diffs read from GitHub. It works before the merge, which is
-  when the flag commit lands. The app's Code tab shows the same changes after
-  the merge, from git history.
-- Theme: use the same Auto / Light / Dark choice as the app. `localStorage` is
-  per port, so pass the choice to the framed app instead of relying on it.
-- Split screen: one page, with the 801 baseline app (`:18010`) in an iframe on
-  the left and the rail on the right. Two windows also work.
-- Grows with the series. Version 1 covers 801. Each later example adds a panel:
-  release phases (804), guarded-rollout stage (805), cleanup PR (806).
-- Port **:18000** (series level, like a portal).
-- Follows the lab pattern: a drawer with About and Steps tabs, the "LaunchDarkly
-  · lab" header, and one official docs link. It shows no keys and no project
-  URLs.
+The page has the lab header, the 801 app on the left, and a drawer on the right with four tabs.
 
-## When implementing
+| Tab | What it shows |
+|---|---|
+| **Timeline** | A **Next** line that says what is happening or what you should do. Chips for the three places it reads from (GitHub, LaunchDarkly, the app). Four cards: the pull request, the LaunchDarkly checks, the plan, and the flag. Then the rail of events, newest first |
+| **Changes** | The pull request's own commits, as short diffs of `server.py`, read from GitHub. They appear before the merge, which is when LaunchDarkly's flag commit lands. After you merge and pull, the app's Code tab shows the same changes from git |
+| **About** | The one idea, in plain words, with one docs link |
+| **Steps** | The six things you do to use the page |
 
-1. Version 1 only needs 801's events. Do not build later panels until their
-   example exists.
-2. Take check titles and outcomes from `prove-setup.sh`'s `verify`, so there is
-   one place to fix when LaunchDarkly renames a check.
-3. Say plainly what it needs: `gh` logged in, `LD_ACCESS_TOKEN`,
-   `LD_PROJECT_KEY`, `LD_ENVIRONMENT_KEY`, and the repo name.
+On the rail, the dot's color says who acted: grey for GitHub, blue for LaunchDarkly, amber for you.
+
+Events on the rail: the pull request opened and merged or closed; each commit; each `LaunchDarkly /` check, with its result; LaunchDarkly's comments (the plan, flag created, or "suggests no changes"); your `@launchdarkly` comments; and the flag's audit log entries, such as created and turned on.
+
+The theme toggle in the header sets Auto, Light, or Dark for both the monitor and the framed app. The app is on another port, so the monitor sends it the choice, and the app hides its own toggle while it is framed.
+
+## What it needs
+
+- `gh`, signed in with `gh auth login`, and a clone of your private repo to run it from, so `gh` finds the repo.
+- Python 3. It uses only the standard library, so there is nothing to install and no virtual environment to activate.
+- The 801 app running on `:18010`, if you want it in the frame. Without it, the frame says so, and the rest of the page still works.
+- For the flag card and the flag events, these variables in the shell where you start the monitor:
+
+| Variable | What it is |
+|---|---|
+| `LD_ACCESS_TOKEN` | A LaunchDarkly API access token with read access. `LD_API_ACCESS_TOKEN` also works. It stays on your machine and never goes to the browser |
+| `LD_PROJECT_KEY` | Your LaunchDarkly project key |
+| `LD_ENVIRONMENT_KEY` | The environment to read the flag in. Default: `test`. Use the same one as your `LD_SDK_KEY` |
+
+Without the LaunchDarkly variables, the monitor still shows everything from GitHub, and the LaunchDarkly chip names the variables it is missing.
+
+## Run it
+
+In your private repo clone:
+
+```bash
+export LD_PROJECT_KEY="your-project-key"
+export LD_ENVIRONMENT_KEY="test"      # the environment of your SDK key
+export LD_ACCESS_TOKEN=...            # API access token, not the SDK key
+python3 ~/code/lunch-marcoly/80-release-autopilot/monitor/python/server.py
+```
+
+Open http://127.0.0.1:18000. The terminal prints the repo, the branch, and whether the LaunchDarkly card is on. It never prints the token.
+
+Other settings are optional:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `MONITOR_REPO` | the repo of the folder you ran it in | `OWNER/REPO`, if you run it from somewhere else |
+| `MONITOR_BRANCH` | `801-settings-page` | The branch of the pull request to watch |
+| `MONITOR_APP_URL` | `http://127.0.0.1:18010` | The app to frame |
+| `MONITOR_POLL_SECONDS` | `10` | How often it asks GitHub and LaunchDarkly. The minimum is 3 |
+
+Add `?app=off` to the address to hide the frame and use the monitor beside a separate window.
+
+## How it reads
+
+| Source | What it reads | How |
+|---|---|---|
+| GitHub | The newest pull request from the branch, its commits, the check runs on each commit, the comments, and each commit's diff | `gh api`, read-only |
+| The code on GitHub | The flag key, from `server.py` at the pull request's latest commit. It works before the merge and after the branch is deleted | `gh api`, then the same reader that `prove-setup.sh` uses |
+| LaunchDarkly | The flag in your environment, and its audit log since the pull request opened | REST: [get feature flag](https://launchdarkly.com/docs/api/feature-flags/get-feature-flag) and [audit log entries](https://launchdarkly.com/docs/api/audit-log/get-audit-log-entries) |
+| The app | Whether anything answers at its address | One request each time it refreshes |
+
+There are no webhooks, because the monitor runs locally. It asks for news every few seconds, only while a page is open, and every open page shares one read. One refresh makes about five GitHub calls. At the default of 10 seconds, that is about 30 a minute, well under GitHub's limit of 5,000 an hour for a signed-in user.
+
+The flag key comes from the code, so the monitor follows the flag that the app uses. Before the code has a gate, the plan's "Feature flag recommended" line names it. A check counts as a LaunchDarkly check when its name contains `LaunchDarkly`, the same rule as `prove-setup.sh verify`.
+
+## What it does not do
+
+- It follows one pull request, the newest from the branch. A reset leaves old closed pull requests from the same branch name, and it ignores them.
+- It does not change anything. There is no approve, merge, or toggle control.
+- It reads three kinds of Release Autopilot comment: the plan ("Feature flag recommended"), "Flag created", and "suggests no changes". Any other wording shows as "LaunchDarkly commented".
+- It does not show the app's debug log. That prints in the terminal where the app runs.
+- The drawer has no splitter in this version.
+
+## If something looks wrong
+
+The chips and the red line under them say why. Hover a chip for the same text.
+
+| You see | It means |
+|---|---|
+| GitHub chip red, `gh: ...` | `gh` is missing or not signed in, or it cannot see the repo. Run `gh auth login`, and start the monitor from your repo clone |
+| GitHub chip red, "Run the monitor from your repo clone" | `gh` could not tell which repo this is. Change to your clone, or set `MONITOR_REPO` |
+| LaunchDarkly chip red, "Not set up. Set ..." | The named variables are not exported in this shell |
+| LaunchDarkly chip red, "rejected the token (401)" | The token is wrong or expired, or it is the SDK key. Use an API access token |
+| LaunchDarkly chip red, "could not reach LaunchDarkly" | No network, or `LD_API_HOST` points somewhere else |
+| App chip red, "Nothing answers at ..." | Start the 801 app on `:18010`, or set `MONITOR_APP_URL` |
+| Flag card says "unknown" | The monitor could not read LaunchDarkly. See the LaunchDarkly chip |
+| Flag card says "not created" | The key is known, but LaunchDarkly has no flag with it in this project. Approve the flag on the pull request |
+| Flag card says "No flag key yet" | Neither the plan nor `server.py` names a flag yet |
+| The rail is empty | No pull request exists for the branch yet. Run `prove-setup.sh change` |
+
+## Tests
+
+```bash
+cd monitor/python
+python3 -m unittest test_monitor
+```
+
+You should see `Ran 33 tests` and `OK`. GitHub and LaunchDarkly are replaced by fakes that return the same shapes the real ones do, so the tests need no token, no repo, and no network. They cover the timeline logic for each phase of a run, the readers, the server (the file allowlist, read-only methods, and that the token never appears in the state), and the poll interval.
+
+## Files
+
+- `python/server.py` is the server, and the one place where the sources and the timeline come together.
+- `python/sources.py` reads GitHub through `gh` and LaunchDarkly through REST.
+- `python/timeline.py` turns what they said into the Next line, the cards, and the rail. It does no input or output.
+- `python/static/` holds the page (`index.html`), the drawer (`drawer.html`), the script (`monitor.js`), and the styles (`monitor.css`).
+- The stylesheet and the theme toggle are the 801 app's own files, in `801-hello-app/app/static/`. The monitor serves them, so the two pages look the same and the theme choice has one source.
+- `python/test_monitor.py` is the test.
 
 ## Implementation
 
 | Language | Directory | Status |
 |----------|-----------|--------|
-| *(none yet)* | — | Stub |
+| Python (standard library) | `python/` | Version 1, port **:18000** |
+
+Later examples add a panel each: release phases (804), the guarded-rollout stage (805), and the cleanup pull request (806). Version 1 covers 801 only.

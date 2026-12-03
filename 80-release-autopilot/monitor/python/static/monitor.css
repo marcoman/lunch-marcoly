@@ -1,0 +1,60 @@
+/* Monitor styles. They sit on top of app.css, which the 801 app shares, so the palette, the
+   header, the underline tabs, and the diff blocks come from there. */
+
+.top .subtitle { color: var(--header-muted); font-size: 0.9rem; }
+
+/* The app on the left, the drawer on the right. The page uses the full width. */
+.layout {
+  max-width: none;
+  margin: 1rem;
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(22rem, 30rem);
+}
+@media (max-width: 52rem) {
+  .layout { grid-template-columns: 1fr; }
+}
+.stage { padding: 0; overflow: hidden; min-height: calc(100vh - 6rem); }
+.stage iframe { display: block; width: 100%; height: calc(100vh - 6rem); border: 0; }
+.empty { padding: 2rem; color: var(--muted); }
+
+.next { font-size: 1rem; margin: 0 0 0.75rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--accent); background: var(--code-bg); border-radius: 0 8px 8px 0; }
+.meta { color: var(--muted); font-size: 0.8rem; }
+.warn { color: var(--bad, #e5534b); font-size: 0.85rem; }
+
+/* Source chips: one per place the monitor reads from. */
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.75rem; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 0.1rem 0.65rem; font-size: 0.78rem; }
+.chip::before { content: "● "; color: #2da44e; }
+.chip.bad::before { color: #e5534b; }
+
+/* Cards: the current state of the pull request, the checks, the plan, and the flag. */
+.cards { display: grid; gap: 0.6rem; margin: 0 0 1.25rem; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.8rem; }
+.card h3 { margin: 0 0 0.25rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.card .big { font-size: 0.95rem; margin: 0; }
+.card .small { color: var(--muted); font-size: 0.8rem; margin: 0.1rem 0 0; }
+.state { margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 999px; border: 1px solid var(--line); font-size: 0.72rem; color: var(--muted); }
+.state.good { border-color: #2da44e; color: #2da44e; }
+.state.bad { border-color: #e5534b; color: #e5534b; }
+.state.wait { border-color: #d29922; color: #d29922; }
+
+/* The rail: newest event first. The dot's color says who acted. */
+.drawer ol.rail { list-style: none; margin: 0 0 1rem; padding: 0 0 0 1rem; border-left: 2px solid var(--line); }
+.rail .event { position: relative; margin: 0 0 0.85rem; padding-left: 0.75rem; }
+.rail .event::before {
+  content: "";
+  position: absolute;
+  left: -1.5rem;
+  top: 0.4rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--dot, var(--muted));
+}
+.rail .source-github { --dot: #8b949e; }
+.rail .source-launchdarkly { --dot: var(--accent); }
+.rail .source-you { --dot: #d29922; }
+.rail .when { color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.rail .who { margin-left: 0.4rem; font-size: 0.7rem; color: var(--muted); }
+.rail .title { display: block; font-size: 0.92rem; }
+.rail .detail { display: block; color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }

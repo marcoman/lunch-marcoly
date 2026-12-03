@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Release Autopilot monitor · LaunchDarkly lab</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/monitor.css">
+<!-- theme.js is shared with the 801 app and not deferred: it sets the saved theme before the first paint. -->
+<script src="/static/theme.js"></script>
+<script src="/static/monitor.js" defer></script>
+<header class="top"><span class="brand">LaunchDarkly · lab</span><span class="subtitle">Release Autopilot monitor</span></header>
+<div class="layout">
+  <!-- The main view stays put while the drawer's tabs change. -->
+  <main class="stage">
+    <iframe id="app-frame" title="The 801 app" hidden></iframe>
+    <p id="app-down" class="empty" hidden></p>
+  </main>
+  <aside class="drawer" id="drawer">Loading…</aside>
+</div>

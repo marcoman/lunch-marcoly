@@ -18,7 +18,7 @@ The lab is about Release Autopilot variations, not application variations. Every
 
 | Folder | What it is | Status |
 |---|---|---|
-| [monitor](monitor/) | A read-only companion that draws the PR, the checks, the proposal, and the flag as a timeline, beside the app | Stub |
+| [monitor](monitor/) | A read-only companion that draws the PR, the checks, the proposal, and the flag as a timeline, beside the app | Built (version 1, covers 801): Python, port 18000 |
 
 ## Ports
 

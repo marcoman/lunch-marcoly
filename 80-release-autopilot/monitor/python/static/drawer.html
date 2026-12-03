@@ -1,0 +1,39 @@
+<div class="tabs" role="tablist">
+  <button type="button" role="tab" data-tab="timeline" aria-selected="true">Timeline</button>
+  <button type="button" role="tab" data-tab="changes" aria-selected="false">Changes</button>
+  <button type="button" role="tab" data-tab="about" aria-selected="false">About</button>
+  <button type="button" role="tab" data-tab="steps" aria-selected="false">Steps</button>
+</div>
+
+<section data-panel="timeline">
+  <p class="next" id="next">Loading…</p>
+  <div class="chips" id="chips"></div>
+  <p class="warn" id="warnings" hidden></p>
+  <div class="cards" id="cards"></div>
+  <ol class="rail" id="rail"></ol>
+  <p class="meta" id="updated"></p>
+</section>
+
+<section data-panel="changes" hidden>
+  <p>The pull request's own commits, as short diffs of <code>server.py</code>, read from GitHub. They appear before the merge, which is when LaunchDarkly's flag commit lands. After you merge and pull, the app's Code tab shows the same changes from git.</p>
+  <div id="changes">Loading…</div>
+</section>
+
+<section data-panel="about" hidden>
+  <p><strong>This page is about watching Release Autopilot work.</strong> Release Autopilot acts in GitHub and LaunchDarkly, away from your app. You comment on a pull request, a check runs, a flag appears, and the app changes later.</p>
+  <p><strong>The idea:</strong> put the cause next to the effect. The timeline lists each event as it happens: the pull request, the LaunchDarkly checks, the plan, your <code>approve flag</code> comment, LaunchDarkly's commit, the merge, and the flag turning on. The app you are testing sits beside it.</p>
+  <p><strong>It only reads.</strong> The scripts and you do the acting. The monitor never approves, merges, or toggles. It asks GitHub through <code>gh</code> and LaunchDarkly through its REST API, on your machine, and shows no keys.</p>
+  <p><a href="https://launchdarkly.com/docs/home/release-autopilot">Release Autopilot docs</a></p>
+</section>
+
+<section data-panel="steps" hidden>
+  <ol>
+    <li><strong>Start the app.</strong> Run the 801 app from your private repo clone. It shows on the left, on <code>:18010</code>.</li>
+    <li><strong>Start the monitor.</strong> Run it from the same clone, so <code>gh</code> finds your repo. Set the LaunchDarkly variables if you want the flag card.</li>
+    <li><strong>Run the 801 steps.</strong> Preflight, baseline, change, and verify, from the 801 README. This page asks for news every few seconds.</li>
+    <li><strong>Read Next.</strong> The line at the top of the Timeline says what is happening or what you should do.</li>
+    <li><strong>Approve and merge.</strong> Comment <code>@launchdarkly approve flag</code> on the pull request, then click <strong>Merge pull request</strong>. The rail and the Changes tab show each step.</li>
+    <li><strong>Turn the flag on.</strong> Switch it on, and the flag card and the rail change. Reload the app on the left, and log in again.</li>
+  </ol>
+  <p>The commands are in <code>80-release-autopilot/monitor/README.md</code> and <code>801-hello-app/README.md</code> in your lunch-marcoly checkout.</p>
+</section>

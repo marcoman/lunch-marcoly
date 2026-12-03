@@ -175,7 +175,7 @@ lunch-marcoly/
 │   ├── 703-guess-the-animal/     # Stub: yes/no until the model names it
 │   └── 704-terraform-codegen/    # Two models, one Terraform file; Python :8740
 ├── 80-release-autopilot/        # Release Autopilot against your own private GitHub repo
-│   ├── monitor/                  # Stub: read-only timeline of PR, checks, flag; :18000
+│   ├── monitor/                  # Built (v1, covers 801): read-only timeline of PR, checks, flag; python/ :18000
 │   ├── 801-hello-app/            # Login/hello/logout app, settings-page PR, flag proof
 │   ├── 802-classification/       # Stub
 │   ├── 803-auto-flagging/        # Stub

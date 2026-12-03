@@ -96,7 +96,7 @@ lunch-marcoly/
 │   ├── 704-terraform-codegen/    # Two models, one Terraform file; Python :8740
 │   └── 705-offline-evaluations/  # Stub: dataset of briefs, pass or fail per row
 ├── 80-release-autopilot/        # Release Autopilot against your own private GitHub repo
-│   ├── monitor/                  # Stub: read-only timeline of PR, checks, flag; :18000
+│   ├── monitor/                  # Built (v1, covers 801): read-only timeline of PR, checks, flag; python/ :18000
 │   ├── 801-hello-app/            # Login/hello/logout app, settings-page PR, flag proof
 │   ├── 802-classification/       # Stub: not-suited, already-flagged, guidance flip
 │   ├── 803-auto-flagging/        # Stub: refine, replan, reject, revert
