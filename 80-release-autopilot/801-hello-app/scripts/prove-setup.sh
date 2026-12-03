@@ -340,7 +340,7 @@ cmd_flag() {
   state="$(ld_flag_state)"
   echo "${FLAG_KEY} in ${LD_ENV}: ${state}"
   if [[ "$action" != "status" ]]; then
-    echo "Reload the app and log in again. If the Settings link does not change, check that LD_SDK_KEY is the ${LD_ENV} environment's server-side key."
+    echo "The Settings link should appear or go within a few seconds, with no reload. If it does not, check that the app was started with LD_SDK_KEY set to the ${LD_ENV} environment's server-side key."
   fi
 }
 

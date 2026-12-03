@@ -168,7 +168,7 @@ def next_step(pr, checks: list, prop: dict, was_approved: bool, flag, flag_known
         if flag is None:
             return "Merged, but LaunchDarkly has no flag for the key in your code. Check the flag, or approve it again."
         if flag["on"]:
-            return f"Done. The flag is on in {environment}. Reload the app and log in again, and the Settings link appears."
+            return f"Done. The flag is on in {environment}. The Settings link appears in the app within a few seconds, with no reload. If it does not, restart the app with LD_SDK_KEY set."
         return f"Merged. Turn the flag on in {environment}: run prove-setup.sh flag on, or use the LaunchDarkly UI. Then reload the app."
     if pr["state"] == "closed":
         return "The pull request was closed without merging."
