@@ -37,8 +37,19 @@ New stubs (README only, not built):
 - [705-offline-evaluations](70-model-demos/705-offline-evaluations/) — dataset of Terraform briefs, two models, pass or fail per row. Not the 204 runtime judges.
 - [29-rollout-notifications](99-use-cases/29-rollout-notifications/) — follow the short progressive rollout. Email, and Slack when the app is installed. Not a 10-series number. Guarded-rollout mail stays the regression path in 15 and 23.
 - [30-pii](99-use-cases/30-pii/) — data-entry screen. Region is a public attribute, email is private and still targets, the child's name is never on the context. Searchable context, opaque key. Python **:8790**.
+- [802-classification](80-release-autopilot/802-classification/) — `not-suited`, `already-flagged`, and a guidance flip. 801 already showed `suggested`. `reuse-existing` is costly to stage.
+- [803-auto-flagging](80-release-autopilot/803-auto-flagging/) — `refine`, `replan`, `reject`, `revert`. 801 already showed `approve flag`.
+- [804-release-plans](80-release-autopilot/804-release-plans/) — default flag release plan through REST or MCP (beta, no UI), then auto-releasing on. Default deploy signal can lag about an hour.
+- [805-rollback-and-fix](80-release-autopilot/805-rollback-and-fix/) — guarded rollout, traffic generator, regression, rollback, then a fix. Reuses the ideas in [15-guarded-rollout](99-use-cases/15-guarded-rollout/).
+- [806-cleanup](80-release-autopilot/806-cleanup/) — needs a critical environment, Vega's GitHub connection, and the add-on. Archival is a separate beta step.
+- [807-capstone](80-release-autopilot/807-capstone/) — build last. Mirrors [20-capstone-1](20-agent-management/20-capstone-1/).
+- [80-release-autopilot/monitor](80-release-autopilot/monitor/) — read-only timeline of the PR, checks, proposal, and flag, beside the 801 app. Port **:18000**. Version 1 covers 801. Unnumbered series companion.
 
 ## Cross-cutting
+
+- **Move 801 to its port.** [801-hello-app](80-release-autopilot/801-hello-app/) runs on **:8801**. The series uses five-digit ports: **:18010** (Python), **:18011** (Node), **:18013** (Java), **:18014** (.NET), and **:18000** for the monitor. Update `app/server.py`, the patch, the guidance file, and the README. Then add the 80 series to the port notes in `project.md`, since it breaks the four-digit pattern.
+- **Rework the 801 baseline before 802.** Add `app/static/` with a stylesheet copied from the other apps. Add a drawer with About, Steps, and Code tabs, as static files (not in `server.py`). The Code tab reads the app's own source, so no LaunchDarkly code goes into the baseline. Then regenerate `settings-page.patch`. 802 and later apply patches to this baseline.
+- **Move the shared script logic.** `preflight`, `baseline`, `reset`, and `flag` in `prove-setup.sh` are the same for every example. When 802 is built, move them into one series-level script.
 
 - **Reconcile the LaunchDarkly environment variable names.** The repo uses them inconsistently today. `project.md` defines `LD_SDK_KEY` (server-side SDK key), `LD_API_ACCESS_TOKEN` (REST examples), and `LD_ACCESS_TOKEN` (Terraform), plus `LD_PROJECT_KEY`, `LD_ENVIRONMENT_KEY`, and `LD_API_HOST`. [801-hello-app](80-release-autopilot/801-hello-app/) uses `LD_ACCESS_TOKEN` for its REST calls and falls back to `LD_API_ACCESS_TOKEN`. Pick one token name for REST and Terraform. Then update `project.md`, every example's README and scripts, and remove the fallback from `prove-setup.sh`.
 
@@ -48,7 +59,7 @@ New stubs (README only, not built):
 |------|---------|
 | **26-offline-evaluation** (Agent Management) | Name collides with SDK offline mode. The fixture / side-by-side prompt idea was declined. **Don't do.** |
 | **Client offline mode** | Server fallbacks already live in [18-sdk-fallbacks](99-use-cases/18-sdk-fallbacks/). Client airplane-mode is a weak classroom demo. **Don't do.** It does not own a number. **307** is [307-client-evaluation-details](30-client-sdk/307-client-evaluation-details/). |
-| **Online evals as their own series** | Dropped. **80** stays the next free decade. Judges already link the product docs from [204-agent-judges](20-agent-management/204-agent-judges/). |
+| **Online evals as their own series** | Dropped. Do not use **80** for it. **80** is [80-release-autopilot](80-release-autopilot/). Judges already link the product docs from [204-agent-judges](20-agent-management/204-agent-judges/). |
 
 Do not create a folder for offline evaluation, client offline mode, or an online-evals series.
 
@@ -56,6 +67,7 @@ Do not create a folder for offline evaluation, client offline mode, or an online
 
 - 10-series children are **101–109**. **106** is percentage rollout, not migration flags. Migration remains [99-use-cases/17-migration-flags](99-use-cases/17-migration-flags/). **108** is approvals. **109** is evaluation reasons. Included-targets segments are the unnumbered [segment-targeting](10-feature-management/segment-targeting/) folder. Web and console entrypoints for 101–107 use those numbers. Ports for 101–107 stay **8110–8170**. Letter suffixes stay unused. **20-agent-management** children are **201–209**, and the capstone is [20-capstone-1](20-agent-management/20-capstone-1/). **30-client-sdk** children are **301–309**. JavaScript, React, and Vue in **301–306** use those numbers, including an About tab. Stub READMEs use **307–309**. The portal still uses the old names. Ports stay **8310–8362**. **40-dont-do-this** children are **401** and **402**. **60-observability** children are **601**, **602**, **603**, **605**, and **606**. **604** stays free. Ports stay **8610**, **8620**, **8630**, **8650**, and **8660**. Other series stay two-digit until their own renumber (`501`–`599`, …). A fourth digit is not part of the scheme.
 - 20-series **206** is [206-flags-vs-agent-management](20-agent-management/206-flags-vs-agent-management/). **207** is agent mode, **208** is context attributes, **209** is the team percentage rollout. [20-capstone-1](20-agent-management/20-capstone-1/) does not consume **207** and does not use the **209** lesson's ports. Capstone ports stay **:8290–:8293**. Web entrypoints for 201–206 and 20-capstone-1 use the new numbers in Python, Node, Java, and .NET. Portals use tab ids 201–206. Console entrypoints in this series still use the old names. The image / essay / animal apps stay **70-model-demos**.
-- **70-model-demos** children are `701`–`704` inside that folder (`701`–`703` are stubs). `704-terraform-codegen` is Python **:8740**. **80** stays the next free decade.
+- **70-model-demos** children are `701`–`704` inside that folder (`701`–`703` are stubs). `704-terraform-codegen` is Python **:8740**.
+- **80-release-autopilot** is in use. Its first child, [801-hello-app](80-release-autopilot/801-hello-app/), is built: a Python web app on **:8801** (moving to **:18010**), a settings-page patch, a README, and `scripts/prove-setup.sh`. Stubs exist for **802–807** (classification, auto-flagging, release plans, rollback and fix, cleanup, capstone); see "New stubs" above. The series shares one virtual environment at `80-release-autopilot/.venv`.
 - Client bootstrap folder is `305-client-bootstrap`, not `bootstrapRender`.
 - Track events: `login_completed` + `grid_move` only unless `cell_selected` is specified later.

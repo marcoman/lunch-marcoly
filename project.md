@@ -169,11 +169,20 @@ lunch-marcoly/
 │   ├── 605-server-metrics/       # Stub: one custom metric
 │   └── 606-observability-alerts/ # Stub: constant threshold on the 605 counter
 ├── 70-model-demos/              # Model apps; children 701–705 inside the folder
-│   ├── README.md                # 80 remains the next free decade
+│   ├── README.md                # Series index
 │   ├── 701-image-processing/     # Stub: four cat photos
 │   ├── 702-text-origin/          # Stub: human vs AI essay
 │   ├── 703-guess-the-animal/     # Stub: yes/no until the model names it
 │   └── 704-terraform-codegen/    # Two models, one Terraform file; Python :8740
+├── 80-release-autopilot/        # Release Autopilot against your own private GitHub repo
+│   ├── monitor/                  # Stub: read-only timeline of PR, checks, flag; :18000
+│   ├── 801-hello-app/            # Login/hello/logout app, settings-page PR, flag proof
+│   ├── 802-classification/       # Stub
+│   ├── 803-auto-flagging/        # Stub
+│   ├── 804-release-plans/        # Stub
+│   ├── 805-rollback-and-fix/     # Stub
+│   ├── 806-cleanup/              # Stub
+│   └── 807-capstone/             # Stub
 ├── 99-use-cases/              # Focused LaunchDarkly use-case examples
 │   ├── README.md
 │   ├── 01-abcd-test/          # A-B-C-D test on navigation count label
@@ -261,7 +270,8 @@ lunch-marcoly/
 - `603-server-errors` is a stub. One deliberate error shows up as an Observability error and a log line. **604** stays free.
 - `605-server-metrics` is a stub. One custom metric. It does not replace the spans in `602`.
 - `606-observability-alerts` is a stub. One constant-threshold Observability alert on the 605 move counter. Error count and span duration use the same alert type later. **:8660** when built.
-- `70-model-demos` groups model apps (image check, text origin, guess the animal, and a Terraform code-generator comparison). The series owns global **70**. Children are `01`, `02`, `03`, … inside the folder and may pass ten. **80** stays the next free decade. `701-image-processing`, `702-text-origin`, and `703-guess-the-animal` are stub READMEs. `704-terraform-codegen` is the Python web app on **:8740**: two local models, one Terraform file, `terraform validate`, no apply. These apps may use an AI Config, a judge, or a tool. They are not the equity briefing and not the grid.
+- `70-model-demos` groups model apps (image check, text origin, guess the animal, and a Terraform code-generator comparison). The series owns global **70**. Children are `01`, `02`, `03`, … inside the folder and may pass ten. `701-image-processing`, `702-text-origin`, and `703-guess-the-animal` are stub READMEs. `704-terraform-codegen` is the Python web app on **:8740**: two local models, one Terraform file, `terraform validate`, no apply. These apps may use an AI Config, a judge, or a tool. They are not the equity briefing and not the grid.
+- `80-release-autopilot` groups Release Autopilot examples. They run against a private GitHub repo that the reader owns, not against this repo. `801-hello-app` is a Python web app, a settings-page patch, and `scripts/prove-setup.sh`. `802`–`807` are stub READMEs. The series shares one virtual environment at `80-release-autopilot/.venv`.
 - `99-use-cases` holds focused LaunchDarkly patterns built on the reference app (e.g. A-B-C-D tests, segment targeting, progressive/guarded rollouts, adaptive triggers, SDK fallbacks, and a migration-flags stub).
 - `19-terraform-sentinel` (under `99-use-cases/`) is Sentinel policy for Terraform-managed flags (`temporary`, `sunset` custom property). Pass and fail fixtures only — no grid app and no SDK.
 - `20-multi-arm-bandit` (under `99-use-cases/`) is a stub. A multi-armed bandit on the grid navigator: a metric shifts traffic toward the winning variation. `01-abcd-test` keeps a fixed split. `503-mobile-experiment` stays in `50-mobile`.

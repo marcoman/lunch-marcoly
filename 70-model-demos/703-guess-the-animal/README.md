@@ -5,7 +5,7 @@
 Yes/no questions until the model names the animal.
 
 This is a [70-model-demos](../README.md) child, not an equity briefing and not
-the grid. **80** stays the next free decade.
+the grid.
 
 Keywords: **AI Config** · **model configuration**
 

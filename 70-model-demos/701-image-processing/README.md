@@ -7,8 +7,7 @@ Four cat photos. For each image the model returns the animal, a source
 first model is `moondream`.
 
 This is a [70-model-demos](../README.md) child, not an equity briefing and not
-the grid. LaunchDarkly can choose the model later. **80** stays the next free
-decade.
+the grid. LaunchDarkly can choose the model later.
 
 Keywords: **AI Config** · **model configuration** · **image**
 

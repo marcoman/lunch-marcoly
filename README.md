@@ -89,12 +89,21 @@ lunch-marcoly/
 │   ├── 605-server-metrics/       # Stub: one custom metric
 │   └── 606-observability-alerts/ # Stub: constant threshold on the 605 counter
 ├── 70-model-demos/              # Model apps; children 701–705 inside the folder
-│   ├── README.md                # 80 remains the next free decade
+│   ├── README.md                # Series index
 │   ├── 701-image-processing/     # Stub: four cat photos
 │   ├── 702-text-origin/          # Stub: human vs AI essay
 │   ├── 703-guess-the-animal/     # Stub: yes/no until the model names it
 │   ├── 704-terraform-codegen/    # Two models, one Terraform file; Python :8740
 │   └── 705-offline-evaluations/  # Stub: dataset of briefs, pass or fail per row
+├── 80-release-autopilot/        # Release Autopilot against your own private GitHub repo
+│   ├── monitor/                  # Stub: read-only timeline of PR, checks, flag; :18000
+│   ├── 801-hello-app/            # Login/hello/logout app, settings-page PR, flag proof
+│   ├── 802-classification/       # Stub: not-suited, already-flagged, guidance flip
+│   ├── 803-auto-flagging/        # Stub: refine, replan, reject, revert
+│   ├── 804-release-plans/        # Stub: default flag release plan, auto-releasing
+│   ├── 805-rollback-and-fix/     # Stub: guarded rollout, rollback, fix
+│   ├── 806-cleanup/              # Stub: auto-cleanup PR
+│   └── 807-capstone/             # Stub: PR to cleanup in one run
 ├── 99-use-cases/                # Product patterns on the grid navigator
 │   ├── 01-abcd-test/
 │   ├── 02-segments-by-name/
@@ -207,7 +216,15 @@ Each example may include implementations in any of these languages. Every applic
 | 603 | [603-server-errors](60-observability/603-server-errors/) | **Stub:** one deliberate error, visible as an error and a log line. **604** stays free |
 | 605 | [605-server-metrics](60-observability/605-server-metrics/) | **Stub:** one custom metric. 602 stays spans |
 | 606 | [606-observability-alerts](60-observability/606-observability-alerts/) | **Stub:** one constant-threshold alert on the 605 move counter. **:8660** when built. **604** stays free |
-| 70 | [70-model-demos](70-model-demos/) | Model apps. Children `701`–`705` inside the folder. `701`–`703` and `705` are stubs. `704-terraform-codegen` is Python **:8740**. **80** stays free |
+| 70 | [70-model-demos](70-model-demos/) | Model apps. Children `701`–`705` inside the folder. `701`–`703` and `705` are stubs. `704-terraform-codegen` is Python **:8740** |
+| 80 | [80-release-autopilot](80-release-autopilot/) | Release Autopilot against a private GitHub repo that you own. Children `801`–`807` inside the folder |
+| 801 | [801-hello-app](80-release-autopilot/801-hello-app/) | Login/hello/logout web app. A settings-page PR gets a plan, and approving wraps the page in a flag |
+| 802 | [802-classification](80-release-autopilot/802-classification/) | **Stub:** `not-suited`, `already-flagged`, and a guidance flip |
+| 803 | [803-auto-flagging](80-release-autopilot/803-auto-flagging/) | **Stub:** `refine`, `replan`, `reject`, `revert` |
+| 804 | [804-release-plans](80-release-autopilot/804-release-plans/) | **Stub:** default flag release plan, then auto-releasing |
+| 805 | [805-rollback-and-fix](80-release-autopilot/805-rollback-and-fix/) | **Stub:** guarded rollout catches a regression, rolls back, then a fix ships |
+| 806 | [806-cleanup](80-release-autopilot/806-cleanup/) | **Stub:** auto-cleanup opens a PR that removes the flag |
+| 807 | [807-capstone](80-release-autopilot/807-capstone/) | **Stub:** one change from PR to cleanup |
 | 99 | [99-use-cases](99-use-cases/) | Focused LaunchDarkly use cases (experiments, segments, rollouts, adaptive triggers, SDK fallbacks, …) |
 | — | [01-abcd-test](99-use-cases/01-abcd-test/) | A-B-C-D experiment on the navigation count label |
 | — | [02-segments-by-name](99-use-cases/02-segments-by-name/) | Segment targeting from username-derived context |
