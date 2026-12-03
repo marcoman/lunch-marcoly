@@ -205,8 +205,14 @@ cmd_verify() {
         completed)
           case "$cconclusion" in
             success)
-              analysis_done="yes"
-              field "meaning:" "${G}the analysis finished. Your setup works. Read the comment below for the result.${N}" ;;
+              # Only the Analysis check means the PR was analyzed. "Account connection"
+              # succeeding just means GitHub reaches the LaunchDarkly app.
+              if [[ "$cname" == *Analysis* ]]; then
+                analysis_done="yes"
+                field "meaning:" "${G}the analysis finished. Your setup works. Read the comment below for the result.${N}"
+              else
+                field "meaning:" "the GitHub connection works. Analysis is a separate check; wait for it to finish."
+              fi ;;
             *)
               field "meaning:" "the check finished without success. Read the title above and the README table." ;;
           esac ;;
@@ -234,7 +240,7 @@ cmd_verify() {
   fi
 
   echo
-  echo "${B}Proof is complete${N} when the check shows completed/success."
+  echo "${B}Proof is complete${N} when the ${B}LaunchDarkly / Analysis${N} check shows completed/success."
   echo "If the plan recommends a flag, creating it takes a human: comment $(hl '@launchdarkly approve flag')"
   echo "Run that by hand; this script never approves."
   echo
