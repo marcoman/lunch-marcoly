@@ -1,49 +1,51 @@
 # 801-hello-app
 
-One idea: a private repo is ready for Release Autopilot when a pull request in it gets a LaunchDarkly check and a plan.
+One idea: a private repo is ready for Release Autopilot when a pull request in it gets a LaunchDarkly check and a plan. Then, when you approve, Release Autopilot wraps the new code in a feature flag.
 
-This folder is the first step of the 80 series. It holds a small web app with a login page, a hello page, and a logout link. You copy the app into your own private repo, push it, then open a pull request that adds a settings page. Release Autopilot reads that pull request and decides whether the new page deserves a feature flag.
+This is the first example in the 80 series. You copy a small Python web app into your own private repo, push it, then open a pull request that adds a Settings page. Release Autopilot reads that pull request and decides whether the page should sit behind a flag.
 
-The names carry the example number. The folder you get in your repo is `801-hello-app/`, and the branch is `801-settings-page`, so you can match what you see on GitHub to this folder in `lunch-marcoly`. Later examples reuse this app.
-
-## The app
-
-A Python 3 script with no dependencies. After `baseline`, run it from your clone:
-
-```bash
-python3 801-hello-app/server.py
-```
-
-Open http://127.0.0.1:8801 and log in as `demo` / `demo`. The login is fake on purpose. It is a teaching app, not an example of real authentication.
-
-## The change
-
-The pull request adds a **Settings** page. It asks two questions, right- or left-handed and Star Wars or Star Trek, and a Save button writes the answers to `data/settings.json`. The patch is about 55 lines in `server.py`.
-
-Release Autopilot's docs list the kinds of change that lead it to recommend a flag. This change does two of them:
-
-- It adds a new user-facing path, a screen.
-- It writes data.
-
-That makes it a good candidate. A recommendation is still a judgment call, not a guarantee. See "What the result means" below.
+The names carry the example number. The folder in your repo is `801-hello-app/`, the PR branch is `801-settings-page`, and the flag is `settings-page`. Match them on GitHub and in LaunchDarkly to this folder in `lunch-marcoly`.
 
 Docs: [Setting up Release Autopilot](https://launchdarkly.com/docs/home/release-autopilot/setup) · [Release Autopilot FAQ](https://launchdarkly.com/docs/home/release-autopilot/faq)
 
 ## Before you start
 
 - A **private** GitHub repo that you own. Release Autopilot skips public repos.
-- The LaunchDarkly GitHub App installed on the account or org that owns that repo.
-- Your repo mapped to a LaunchDarkly project, with auto-flagging on. Leave auto-releasing off for this example. It needs a default flag release plan in your project first, and a later example covers that.
-- Your GitHub account connected to LaunchDarkly. The PR author must be connected, or Release Autopilot only suggests flags from the code.
-- `git`, `gh` (signed in with `gh auth login`), and your project key:
+- The LaunchDarkly GitHub App installed on the account that owns that repo.
+- Your repo mapped to a LaunchDarkly project, with auto-flagging on. Leave auto-releasing off. It needs a default flag release plan first, which a later example covers.
+- Your GitHub account connected to LaunchDarkly.
+- `git`, `gh` (signed in with `gh auth login`), Python 3, and `curl`.
+
+### Environment variables
+
+Set these in the shell where you run the script and the app. Never write the token or the SDK key into a file or commit it.
+
+| Variable | Used by | What it is |
+|---|---|---|
+| `LD_PROJECT_KEY` | the script | Your LaunchDarkly project key |
+| `LD_ENVIRONMENT_KEY` | `flag` | The environment the flag lives in. Default: `test`. It must be the same environment as your `LD_SDK_KEY` |
+| `LD_ACCESS_TOKEN` | `flag`, `reset --delete-flag` | A LaunchDarkly API access token with write access to the project. This is not the SDK key. The script also accepts `LD_API_ACCESS_TOKEN`, the name the REST examples in other folders use. See [Using the LaunchDarkly REST API](https://launchdarkly.com/docs/guides/api/rest-api) |
+| `LD_SDK_KEY` | the app | The server-side SDK key for that environment. Not the client-side ID or the mobile key |
 
 ```bash
 export LD_PROJECT_KEY="your-project-key"
 ```
 
+`LD_ENVIRONMENT_KEY` is shared with other examples in this lab. If an earlier example left it set to `production`, the `flag` command uses `production`. It prints the environment every time, so check that line before it changes anything.
+
+## The app
+
+A small Python 3 web server. The baseline has no dependencies, so you can run it right after `baseline`:
+
+```bash
+python3 801-hello-app/server.py
+```
+
+Open http://127.0.0.1:8801 and log in as `demo` / `demo`. The login is fake on purpose. This is a teaching app, not an example of real authentication.
+
 ## Steps
 
-Run the script from inside a clone of your private repo. Use the path to this folder in the lab checkout.
+Run the script from inside a clone of your private repo. Set `LAB` to the path of this folder in your `lunch-marcoly` checkout. Use `export LAB=...` with no spaces around the `=`. Without the `=`, zsh runs `LAB` as a command and fails with `command not found: LAB`.
 
 ```bash
 git clone git@github.com:YOUR_OWNER/YOUR_REPO.git
@@ -51,27 +53,25 @@ cd YOUR_REPO
 export LAB=~/code/lunch-marcoly/80-release-autopilot/801-hello-app
 ```
 
-Use `export LAB=...` with no spaces around the `=`. Without the `=`, zsh runs `LAB` as a command and fails with `command not found: LAB`. Change the path if your lab checkout lives somewhere else.
-
 **1. Preflight.** Checks gh, git, that the repo is private, and that the tree is clean. Prints the LaunchDarkly page to confirm.
 
 ```bash
 bash "$LAB/scripts/prove-setup.sh" preflight
 ```
 
-**2. Baseline.** Copies the app into `801-hello-app/` in your repo and pushes it to the default branch. No PR yet.
+**2. Baseline.** Copies the app into `801-hello-app/` in your repo and pushes it to the default branch. No PR yet. It also adds one small file, `.launchdarkly/801-hello-app.md`. Release Autopilot reads that file as repository guidance, and it says to read the SDK key from `LD_SDK_KEY`. Without it, the code Release Autopilot writes later could use a different variable name than this README.
 
 ```bash
 bash "$LAB/scripts/prove-setup.sh" baseline
 ```
 
-**3. Change.** Creates the branch `801-settings-page`, applies the patch that adds the settings page, pushes it, and opens a non-draft PR.
+**3. Change.** Creates the branch `801-settings-page`, applies the patch, pushes it, and opens a non-draft PR. The patch adds the Settings page and `requirements.txt`.
 
 ```bash
 bash "$LAB/scripts/prove-setup.sh" change
 ```
 
-**4. Verify.** Reads the LaunchDarkly check and any LaunchDarkly comment on the PR. Wait about 10 minutes first.
+**4. Verify.** Reads the LaunchDarkly check and any LaunchDarkly comment on the PR. Run it again until the check completes.
 
 ```bash
 bash "$LAB/scripts/prove-setup.sh" verify
@@ -82,33 +82,99 @@ bash "$LAB/scripts/prove-setup.sh" verify
 You do nothing during this part. Here is what is going on, so the waiting makes sense.
 
 1. GitHub tells the LaunchDarkly GitHub App that a pull request opened.
-2. The app adds a LaunchDarkly check to the PR. Run `verify` now and you see `status: in_progress`. That means LaunchDarkly is reading your change.
-3. Release Autopilot decides whether the change deserves a feature flag, then posts a comment on the PR with its answer. This can take up to about 10 minutes.
+2. The app adds a LaunchDarkly check to the PR. Run `verify` and you see `status: in_progress`. LaunchDarkly is reading your change.
+3. Release Autopilot decides whether the change deserves a feature flag, then posts a comment with its answer. This can take up to about 10 minutes.
 4. The check moves to `status: completed` with `conclusion: success`. Run `verify` again to see it.
 
 `completed` and `success` together mean the analysis ran. That is the proof this example is after. It does not mean a flag was recommended.
 
 A push to an open PR does not start a new analysis. To run it again, comment `@launchdarkly replan` on the PR.
 
-## See it work
+## Approve the flag
 
-1. Open the PR the script printed. Release Autopilot posts a plan there, usually within about 10 minutes.
-2. Read the plan. It says whether it recommends a flag, and why.
-3. Only if you want the flag created, comment on the PR:
+If the plan recommends a flag, comment on the PR:
 
+```
+@launchdarkly approve flag
+```
+
+LaunchDarkly then does three things:
+
+1. Creates the boolean flag **`settings-page`**. It starts **off**.
+2. Pushes one commit to `801-settings-page` that gates the Settings link and both `/settings` handlers behind the flag. The commit is authored by LaunchDarkly and co-authored by you.
+3. Leaves a comment saying no release is configured. Auto-releasing is off, so nothing is released. Do not reply `@launchdarkly approve release` for this example.
+
+The flag is off, so the merged app looks the same as before, except the Settings link is hidden.
+
+Check the code in that commit. It should read the SDK key from `LD_SDK_KEY`, because of the guidance file from `baseline`. Release Autopilot also names the guidance it used in the reasons of its plan. If the code uses a different variable name, change that one line on the branch before you merge. To steer it up front instead, comment `@launchdarkly refine use the environment variable LD_SDK_KEY for the SDK key` before you approve.
+
+## Merge and pick up the change
+
+1. Merge the PR on GitHub.
+2. In your clone, switch to `main` and pull. This brings in the merged code, including the gated page.
+
+   ```bash
+   git switch main
+   git pull
    ```
-   @launchdarkly approve flag
+
+3. Install the dependencies into the virtual environment for the 80 series. It lives in `80-release-autopilot/.venv` in your `lunch-marcoly` checkout, so every example in the series shares one. It sits outside your private repo, so it never shows up in `git status`. The SDK is listed in `801-hello-app/requirements.txt`.
+
+   ```bash
+   export VENV="$LAB/../.venv"
+   python3 -m venv "$VENV"
+   "$VENV/bin/pip" install -r 801-hello-app/requirements.txt
    ```
 
-   This creates the flag in LaunchDarkly. The script never approves for you.
+   Run this from your private repo clone. Later examples add their own requirements to the same venv. If two of them ever need conflicting versions, give that example its own venv.
+
+4. Run the app with the venv's Python. You don't need to activate it.
+
+   ```bash
+   "$VENV/bin/python" 801-hello-app/server.py
+   ```
+
+   Log in. The Settings link is hidden, because no SDK key is set and the flag is off. That is expected.
+
+## Turn the flag on
+
+The Settings page appears when the app can reach LaunchDarkly and the flag is on in the same environment as your `LD_SDK_KEY`. That match is the usual reason the link doesn't appear.
+
+1. Export the **server-side** SDK key and the matching environment key in the shell where you run the app and the script:
+
+   ```bash
+   export LD_SDK_KEY=...             # server-side key for the environment you chose
+   export LD_ENVIRONMENT_KEY=test    # the same environment
+   ```
+
+2. Turn the flag **on**. Use the script, or switch it on in the LaunchDarkly UI for that environment:
+
+   ```bash
+   export LD_ACCESS_TOKEN=...        # API access token, not the SDK key
+   bash "$LAB/scripts/prove-setup.sh" flag status
+   bash "$LAB/scripts/prove-setup.sh" flag on
+   ```
+
+   `flag status` only reads. `flag on` and `flag off` change the flag in the one environment the script prints on its first line.
+
+3. Restart the app and log in again. `VENV` is the variable from the install step. Set it again if you opened a new shell:
+
+   ```bash
+   export VENV="$LAB/../.venv"
+   "$VENV/bin/python" 801-hello-app/server.py
+   ```
+
+The Settings link appears. Choose right- or left-handed and Star Wars or Star Trek, then save. The choices go to `801-hello-app/data/settings.json`, which is git-ignored.
+
+To hide the page again, run `flag off`. Reload the app and log in again. The script reaches LaunchDarkly through the REST API with your access token. It doesn't touch your SDK key.
 
 ## What the result means
 
 | You see | It means |
 |---|---|
 | `in_progress` | LaunchDarkly is still analyzing. Wait and run `verify` again |
-| `completed` / `success` and a plan that recommends a flag | Setup works. The proof is complete |
-| `completed` / `success` and a comment that says "LaunchDarkly suggests no changes" | Setup works, and Release Autopilot chose not to recommend a flag. By default it favors no flag for small, low-risk changes. This is not a setup failure. To ask for a flag, comment `@launchdarkly replan` followed by your reason |
+| `completed` / `success` and a plan that recommends a flag | Setup works. The proof is complete. Approve the flag when you're ready |
+| `completed` / `success` and "LaunchDarkly suggests no changes" | Setup works, and Release Autopilot chose not to recommend a flag. By default it favors no flag for small, low-risk changes. To ask for one, comment `@launchdarkly replan` with your reason |
 | Check title "Connect your GitHub account to LaunchDarkly" | Your GitHub account isn't connected to LaunchDarkly. Connect it from the check, then comment `@launchdarkly plan` |
 | Check title "Reconnect your GitHub account" | The connection expired or was revoked. Connect again |
 | Check title "This repository isn't set up for Release Autopilot yet" | The repo isn't mapped to a LaunchDarkly project. Map it on the Automations page |
@@ -117,7 +183,7 @@ A push to an open PR does not start a new analysis. To run it again, comment `@l
 | Check title "Ask a LaunchDarkly Owner or Admin to enable generative AI" | Generative AI features are off for the account. An Owner or Admin can turn them on |
 | No LaunchDarkly check after 10 minutes | Confirm the PR is not a draft, the repo is private, and the GitHub App can see the repo |
 
-The check titles are quoted from the Release Autopilot setup docs. They appear on the PR as a check called "LaunchDarkly / Account connection". Release Autopilot also leaves a comment on the PR in most of these cases.
+The check titles come from the Release Autopilot setup docs. They appear as the check "LaunchDarkly / Account connection" on the PR. Release Autopilot also leaves a comment in most of these cases.
 
 ## What this does not prove
 
@@ -125,23 +191,35 @@ The check titles are quoted from the Release Autopilot setup docs. They appear o
 - It does not check your GitHub connection. The "Account connection" check on the PR does.
 - A flag recommendation is not guaranteed. The classifier judges each change on its merits.
 
+## Start over
+
+To run the example again, use the `reset` command. It puts your repo back to the state before `baseline`:
+
+```bash
+bash "$LAB/scripts/prove-setup.sh" reset
+```
+
+It lists what it will do, then asks you to type `yes`. It does the following:
+
+- Closes any open PR from `801-settings-page`, and deletes that branch on GitHub and in your clone.
+- Removes `801-hello-app/` and `.launchdarkly/801-hello-app.md` from your default branch, in **one new commit**. It doesn't rewrite history.
+- Deletes the leftover local files in `801-hello-app/`, such as the saved settings and Python caches. A plain `git rm` leaves those behind, and `baseline` refuses to run while that folder exists.
+
+Run it from your private repo clone, with a clean working tree. It works from any branch, including the PR branch.
+
+**The flag.** By default `reset` doesn't touch LaunchDarkly. If you approved the flag, it still exists. Starting over with the same flag key is cleaner if you delete it:
+
+```bash
+bash "$LAB/scripts/prove-setup.sh" reset --delete-flag
+```
+
+This **deletes** the `settings-page` flag in your project and cannot be undone. It needs `LD_PROJECT_KEY` and `LD_ACCESS_TOKEN`. Delete it only if it is the flag from this example. If `settings-page` still exists on a fresh run, Release Autopilot may reuse it or pick a different key, so the run no longer matches this README. Deleting it keeps the example repeatable.
+
+Add `--yes` to skip the prompt, for example in a script. Your venv stays where it is. To remove it, run `rm -rf "$LAB/../.venv"`.
+
 ## Files
 
 - `app/` is the web app that gets copied into your repo as `801-hello-app/`.
-- `patches/settings-page.patch` adds the settings page on the branch.
-- `scripts/prove-setup.sh` runs the four steps. It needs no LaunchDarkly credentials, only `gh` and `git`.
-
-## Start over
-
-To run the example again, close the PR and remove the baseline. This deletes the branch and adds one commit to your default branch. It does not rewrite history.
-
-```bash
-git switch main
-gh pr close 801-settings-page --delete-branch --comment "Reset after test"
-git pull
-git rm -r 801-hello-app
-git commit -m "Remove 801 baseline"
-git push origin main
-```
-
-If `LaunchDarkly suggests no changes` was the result, no flag was created, so there is nothing to clean up in LaunchDarkly. If you approved a flag, archive it in LaunchDarkly.
+- `patches/settings-page.patch` adds the Settings page and `requirements.txt` on the branch.
+- `guidance/801-hello-app.md` is copied into your repo as `.launchdarkly/801-hello-app.md`. It is the repository guidance that names `LD_SDK_KEY`.
+- `scripts/prove-setup.sh` runs the steps and prints next steps: `preflight`, `baseline`, `change`, `verify`, `flag status|on|off`, and `reset`. The first four need only `gh` and `git`. `flag` and `reset --delete-flag` call the LaunchDarkly REST API with your access token. The script never approves a flag.

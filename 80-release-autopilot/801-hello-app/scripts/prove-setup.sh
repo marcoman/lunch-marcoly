@@ -6,6 +6,16 @@
 #   prove-setup.sh baseline    copy the app into 801-hello-app/ and push it to the default branch
 #   prove-setup.sh change      branch, apply the settings-page patch, push, and open a non-draft PR
 #   prove-setup.sh verify      read the LaunchDarkly check and bot comment on that PR
+#   prove-setup.sh flag status|on|off
+#                              read or change the settings-page flag in one environment (REST API)
+#   prove-setup.sh reset [--yes] [--delete-flag]
+#                              put your repo back to the state before baseline, so you can start over
+#
+# Environment variables (see the README for what each one is for):
+#   LD_PROJECT_KEY      your LaunchDarkly project key (preflight, flag, reset)
+#   LD_ENVIRONMENT_KEY  environment for flag on/off/status. Default: test. Use the same environment as LD_SDK_KEY
+#   LD_ACCESS_TOKEN     API access token for flag and reset --delete-flag. Falls back to LD_API_ACCESS_TOKEN
+#   LD_SDK_KEY          server-side SDK key. Read by the app you run, not by this script
 #
 # Release Autopilot runs only in private repos, and it reads a PR when the PR
 # opens, reopens, or is marked ready. A push to an open PR does not start a new run.
@@ -23,6 +33,15 @@ PATCH="${HERE}/patches/settings-page.patch"
 DEST="801-hello-app"
 BRANCH="801-settings-page"
 PR_TITLE="Add a settings page"
+FLAG_KEY="settings-page"
+
+# Repository guidance for Release Autopilot. It goes in a .launchdarkly directory at your
+# repo root and tells Release Autopilot to read the SDK key from LD_SDK_KEY.
+GUIDANCE_SRC="${HERE}/guidance/801-hello-app.md"
+GUIDANCE_DEST=".launchdarkly/801-hello-app.md"
+
+# One virtual environment shared by every example in the 80 series, at the 80 folder root.
+VENV="$(cd "${HERE}/.." && pwd)/.venv"
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -67,14 +86,18 @@ cmd_preflight() {
 
 cmd_baseline() {
   need gh; need git
-  [[ ! -e "$DEST" ]] || die "${DEST}/ already exists. Remove it first, or run change"
+  [[ ! -e "$DEST" && ! -e "$GUIDANCE_DEST" ]] || die "${DEST}/ or ${GUIDANCE_DEST} already exists. Run prove-setup.sh reset first, or run change"
   local default_branch
   default_branch="$(repo_info | cut -f3)"
   [[ "$(git rev-parse --abbrev-ref HEAD)" == "$default_branch" ]] || die "switch to ${default_branch} first"
 
   # Copy the sample app into a subdirectory so it does not touch your files.
   cp -R "$SAMPLE" "$DEST"
-  git add "$DEST"
+  # Release Autopilot reads this guidance. It names LD_SDK_KEY as the SDK key variable,
+  # so the code Release Autopilot writes later matches the docs.
+  mkdir -p "$(dirname "$GUIDANCE_DEST")"
+  cp "$GUIDANCE_SRC" "$GUIDANCE_DEST"
+  git add "$DEST" "$GUIDANCE_DEST"
   git commit -m "801-hello-app: login, hello, and logout baseline"
   git push origin "HEAD:${default_branch}"
   echo "ok: baseline pushed to ${default_branch}."
@@ -106,6 +129,7 @@ cmd_change() {
   echo "ok: opened ${url}"
   echo
   echo "What happens next:"
+  echo "  0. This PR also adds requirements.txt, which lists the LaunchDarkly SDK. You install it later, after the flag exists."
   echo "  1. GitHub tells the LaunchDarkly GitHub App that a PR opened."
   echo "  2. The app adds a LaunchDarkly check to the PR. It starts as in_progress."
   echo "  3. Release Autopilot reads your diff, then posts a comment with its plan."
@@ -179,6 +203,176 @@ cmd_verify() {
   echo "Proof is complete when the check shows completed/success."
   echo "If the plan recommends a flag, creating it takes a human: comment @launchdarkly approve flag"
   echo "Run that by hand; this script never approves."
+  echo
+  echo "Next steps, after the check completes:"
+  echo "  1. Approve (if you want the flag): comment @launchdarkly approve flag on the PR."
+  echo "     LaunchDarkly creates the settings-page flag (off) and pushes one commit that gates the page."
+  echo "  2. Merge the PR on GitHub."
+  echo "  3. In your clone: git switch main && git pull   (this brings in the gated code)"
+  echo "  4. Install the SDK into the shared 80-series venv:"
+  echo "       python3 -m venv ${VENV} && ${VENV}/bin/pip install -r ${DEST}/requirements.txt"
+  echo "  5. Run the app:  ${VENV}/bin/python ${DEST}/server.py"
+  echo "  6. To see the page: export LD_SDK_KEY (server-side, test environment), then turn the flag on:"
+  echo "       prove-setup.sh flag on     (needs LD_ACCESS_TOKEN and LD_PROJECT_KEY; or use the LaunchDarkly UI)"
+  echo "     Restart the app and log in again."
+}
+
+# --- LaunchDarkly REST API helpers (used by flag and reset) -------------------------------
+# LaunchDarkly: feature flag REST API. https://launchdarkly.com/docs/api/feature-flags
+# Authenticate with an API access token (not the SDK key): https://launchdarkly.com/docs/guides/api/rest-api
+
+# Require the token and project key, and settle the environment. The token is never printed.
+ld_require_env() {
+  need curl; need python3
+  LD_TOKEN="${LD_ACCESS_TOKEN:-${LD_API_ACCESS_TOKEN:-}}"
+  [[ -n "$LD_TOKEN" ]] || die "set LD_ACCESS_TOKEN to a LaunchDarkly API access token (or LD_API_ACCESS_TOKEN)"
+  : "${LD_PROJECT_KEY:?set LD_PROJECT_KEY to your LaunchDarkly project key}"
+  LD_ENV="${LD_ENVIRONMENT_KEY:-test}"
+}
+
+# ld_call METHOD PATH [BODY [CONTENT_TYPE]]. Sets LD_CODE (HTTP status) and LD_OUT (response file).
+ld_call() {
+  local method="$1" path="$2" body="${3:-}" ctype="${4:-application/json}"
+  local url="${LD_API_HOST:-https://app.launchdarkly.com}/api/v2${path}"
+  LD_OUT="$(mktemp)"
+  local args=(-sS -o "$LD_OUT" -w '%{http_code}' -X "$method" -H "Authorization: ${LD_TOKEN}")
+  if [[ -n "$body" ]]; then
+    args+=(-H "Content-Type: ${ctype}" --data "$body")
+  fi
+  LD_CODE="$(curl "${args[@]}" "$url")" || die "could not reach ${url}"
+}
+
+# Turn an unexpected HTTP status into a plain message.
+ld_fail() {
+  case "$LD_CODE" in
+    401) die "LaunchDarkly rejected the token (401). Check LD_ACCESS_TOKEN" ;;
+    403) die "the token is not allowed to do this (403). It needs writer access to the project" ;;
+    404) die "not found (404): flag ${FLAG_KEY}, project ${LD_PROJECT_KEY}, or environment ${LD_ENV}. If you have not approved the flag on the PR yet, it does not exist" ;;
+    *)   die "LaunchDarkly returned ${LD_CODE}: $(head -c 300 "$LD_OUT")" ;;
+  esac
+}
+
+# Print "on" or "off" for the flag in the chosen environment.
+ld_flag_state() {
+  ld_call GET "/flags/${LD_PROJECT_KEY}/${FLAG_KEY}?env=${LD_ENV}"
+  [[ "$LD_CODE" == "200" ]] || ld_fail
+  python3 - "$LD_OUT" "$LD_ENV" <<'PY' || die "environment ${LD_ENV} not found on flag ${FLAG_KEY}. Check LD_ENVIRONMENT_KEY"
+import json, sys
+try:
+    data = json.load(open(sys.argv[1]))
+    print("on" if data["environments"][sys.argv[2]]["on"] else "off")
+except (KeyError, ValueError):
+    sys.exit(1)
+PY
+}
+
+cmd_flag() {
+  local action="${1:-}"
+  case "$action" in
+    status|on|off) ;;
+    *) die "usage: prove-setup.sh flag status|on|off" ;;
+  esac
+  ld_require_env
+
+  # The flag and the SDK key must be in the same environment. LD_ENVIRONMENT_KEY is shared with
+  # other labs, so a value left in your shell can point this at the wrong environment. Say which one.
+  echo "project: ${LD_PROJECT_KEY}   environment: ${LD_ENV}   flag: ${FLAG_KEY}"
+
+  if [[ "$action" != "status" ]]; then
+    # LaunchDarkly: semantic patch turns a flag on or off in one environment.
+    # https://launchdarkly.com/docs/api/feature-flags/patch-feature-flag
+    local kind="turnFlagOn"
+    [[ "$action" == "off" ]] && kind="turnFlagOff"
+    ld_call PATCH "/flags/${LD_PROJECT_KEY}/${FLAG_KEY}" \
+      "{\"environmentKey\":\"${LD_ENV}\",\"comment\":\"801-hello-app: flag ${action}\",\"instructions\":[{\"kind\":\"${kind}\"}]}" \
+      "application/json; domain-model=launchdarkly.semanticpatch"
+    [[ "$LD_CODE" == "200" ]] || ld_fail
+  fi
+
+  # Read the state in its own statement so a failure stops the script. A failure inside
+  # $(...) used as an echo argument would be swallowed.
+  local state
+  state="$(ld_flag_state)"
+  echo "${FLAG_KEY} in ${LD_ENV}: ${state}"
+  if [[ "$action" != "status" ]]; then
+    echo "Reload the app and log in again. If the Settings link does not change, check that LD_SDK_KEY is the ${LD_ENV} environment's server-side key."
+  fi
+}
+
+# Put the repo back to the state before baseline, so you can start over.
+# Safe by default: it adds one commit to the default branch and never rewrites history.
+cmd_reset() {
+  need gh; need git
+  local yes="no" delete_flag="no" arg
+  for arg in "$@"; do
+    case "$arg" in
+      --yes) yes="yes" ;;
+      --delete-flag) delete_flag="yes" ;;
+      *) die "unknown option ${arg}. Usage: prove-setup.sh reset [--yes] [--delete-flag]" ;;
+    esac
+  done
+
+  gh auth status >/dev/null 2>&1 || die "run: gh auth login"
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "run this inside your repo clone"
+  [[ -z "$(git status --porcelain)" ]] || die "working tree is not clean. Commit or stash first"
+
+  local info name_with_owner default_branch
+  info="$(repo_info)" || die "gh cannot see this repo. Check the origin remote and gh login"
+  name_with_owner="$(echo "$info" | cut -f1)"
+  default_branch="$(echo "$info" | cut -f3)"
+  if [[ "$delete_flag" == "yes" ]]; then ld_require_env; fi
+
+  echo "This resets ${name_with_owner} to the state before ${DEST}:"
+  echo "  - close any open PR from ${BRANCH}, and delete that branch on GitHub and locally"
+  echo "  - remove ${DEST}/ and ${GUIDANCE_DEST} from ${default_branch} in one new commit"
+  echo "  - delete leftover local files in ${DEST}/ (saved settings, caches)"
+  if [[ "$delete_flag" == "yes" ]]; then
+    echo "  - DELETE the flag ${FLAG_KEY} in LaunchDarkly project ${LD_PROJECT_KEY}. This cannot be undone"
+  else
+    echo "The flag ${FLAG_KEY} is not touched. Add --delete-flag to delete it, or remove it in the LaunchDarkly UI."
+  fi
+
+  if [[ "$yes" != "yes" ]]; then
+    [[ -t 0 ]] || die "not a terminal. Pass --yes to run without a prompt"
+    local answer
+    read -r -p "Type yes to continue: " answer
+    [[ "$answer" == "yes" ]] || die "cancelled. Nothing was changed"
+  fi
+
+  git switch "$default_branch" >/dev/null 2>&1 || true
+  [[ "$(git rev-parse --abbrev-ref HEAD)" == "$default_branch" ]] || die "could not switch to ${default_branch}"
+  git pull --ff-only origin "$default_branch" || die "could not fast-forward ${default_branch}. Resolve that first, then run reset again"
+
+  local pr
+  for pr in $(gh pr list --head "$BRANCH" --state open --json number -q '.[].number'); do
+    gh pr close "$pr" --comment "Closed by prove-setup.sh reset"
+  done
+  if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+    git push origin --delete "$BRANCH"
+  fi
+  if git rev-parse --verify --quiet "$BRANCH" >/dev/null; then
+    git branch -D "$BRANCH"
+  fi
+
+  git rm -r -q --ignore-unmatch -- "$DEST" "$GUIDANCE_DEST"
+  if ! git diff --cached --quiet; then
+    git commit -q -m "801-hello-app: reset to the initial state"
+    git push origin "HEAD:${default_branch}"
+  fi
+  # git rm leaves untracked and ignored files behind (data/, __pycache__). Remove them so baseline can run again.
+  rm -rf -- "$DEST"
+
+  if [[ "$delete_flag" == "yes" ]]; then
+    # LaunchDarkly: delete the flag. https://launchdarkly.com/docs/api/feature-flags/delete-feature-flag
+    ld_call DELETE "/flags/${LD_PROJECT_KEY}/${FLAG_KEY}"
+    case "$LD_CODE" in
+      204) echo "deleted flag ${FLAG_KEY}" ;;
+      404) echo "flag ${FLAG_KEY} was not found. Nothing to delete" ;;
+      *)   ld_fail ;;
+    esac
+  fi
+
+  echo "ok: ${name_with_owner} is back to the initial state. Run: prove-setup.sh baseline"
 }
 
 case "${1:-}" in
@@ -186,5 +380,7 @@ case "${1:-}" in
   baseline)  cmd_baseline ;;
   change)    cmd_change ;;
   verify)    cmd_verify ;;
-  *) die "usage: prove-setup.sh preflight|baseline|change|verify" ;;
+  flag)      shift; cmd_flag "$@" ;;
+  reset)     shift; cmd_reset "$@" ;;
+  *) die "usage: prove-setup.sh preflight|baseline|change|verify|flag status|on|off|reset [--yes] [--delete-flag]" ;;
 esac
