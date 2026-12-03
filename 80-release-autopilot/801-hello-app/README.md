@@ -193,9 +193,9 @@ The Settings page appears when the app can reach LaunchDarkly and the flag is on
    "$VENV/bin/python" 801-hello-app/server.py
    ```
 
-The Settings link appears. Choose right- or left-handed and Star Wars or Star Trek, then save. The choices go to `801-hello-app/data/settings.json`, which is git-ignored.
+The Settings link appears. After this first start, the app picks up flag changes by itself. Choose right- or left-handed and Star Wars or Star Trek, then save. The choices go to `801-hello-app/data/settings.json`, which is git-ignored.
 
-To hide the page again, run `flag off`. Reload the app and log in again. The script reaches LaunchDarkly through the REST API with your access token. It doesn't touch your SDK key.
+To hide the page again, run `flag off`. You don't need to reload or restart: see the next section. The script reaches LaunchDarkly through the REST API with your access token. It doesn't touch your SDK key.
 
 ### What the app prints
 
@@ -232,6 +232,10 @@ Before the gate exists, the baseline doesn't use the SDK. The `SDK: not installe
 The SDK's own messages, from the standard `ldclient` logger, show up in the same output. Docs: [SDK logging](https://launchdarkly.com/docs/sdk/features/logging) · [Flag change listeners](https://launchdarkly.com/docs/sdk/features/flag-changes) · [Monitoring SDK status](https://launchdarkly.com/docs/sdk/features/monitoring) · [Evaluation reasons](https://launchdarkly.com/docs/sdk/features/evaluation-reasons)
 
 ### What the header and footer tell you
+
+The header follows the flag. Once the app has started with the SDK key, you can run `flag on` and `flag off` as often as you like, with no reload and no restart. Every 3 seconds the page asks the server for the same page and compares the header links (`app/static/live.js`). It doesn't know which flag, or how the gate is written. It reads only what the server sends. When the Settings link appears, it pulses green in a larger bold pill and a rising pair of notes plays. When it disappears, a struck-through red copy pulses and a falling pair plays. If the page you are on is no longer available, such as `/settings` after the flag goes off, the page reloads to wherever the server sends you. The body of the page is never replaced, so a half-filled form stays as it is.
+
+These are the same pulse and the same two notes as the flag changes in `99-use-cases/21-tenant-datacenters` and `24-multitenant-datacenter`. A browser keeps a page silent until you click it once. The About tab has a Volume slider and a Mute box, and the choice is kept in your browser. Inside the monitor, the monitor plays the sound and the app stays quiet, so you hear each change once. The background requests are not printed in the terminal, so the `ld_debug` lines stay easy to read.
 
 The header names the app the way the 10 and 20 series do: `801-hello-app[python]`.
 
@@ -327,7 +331,7 @@ cd 801-hello-app
 python3 -m unittest test_server
 ```
 
-You should see `Ran 30 tests` and `OK`. The test starts the app on a free port, checks the pages, the static files, the theme script, and the Code tab's data, then stops. The Code tab tests build throwaway git repos in a temp folder, so they need `git`. Without git, they skip.
+You should see `Ran 35 tests` and `OK`. The test starts the app on a free port, checks the pages, the static files, the theme script, that background polls are not logged, the header-link comparison in `live.js` (it needs `node` and skips without it), and the Code tab's data, then stops. The Code tab tests build throwaway git repos in a temp folder, so they need `git`. Without git, they skip.
 
 Four more tests run the debug logging against the real SDK and a fake LaunchDarkly stream on localhost. They check the startup lines, a flag change, a missing flag, and a rejected key. Without the SDK in that Python, they skip, and you see `OK (skipped=4)`. Nothing reaches the real LaunchDarkly.
 
@@ -356,7 +360,7 @@ Open http://127.0.0.1:18010 and log in as `demo` / `demo`. When you're done, pre
 
 ## Files
 
-- `app/` is the web app that gets copied into your repo as `801-hello-app/`. It holds `server.py` (the app), `deltas.py` (reads git for the Code tab), `ld_debug.py` (logs what the LaunchDarkly SDK and the flag do), `gitinfo.py` (the footer: which commit is running), `static/` (the stylesheet, the theme toggle, and the drawer), and `test_server.py` (the smoke test).
+- `app/` is the web app that gets copied into your repo as `801-hello-app/`. It holds `server.py` (the app), `deltas.py` (reads git for the Code tab), `ld_debug.py` (logs what the LaunchDarkly SDK and the flag do), `gitinfo.py` (the footer: which commit is running), `static/` (the stylesheet, the theme toggle, the drawer, `live.js` for the header links, and `cue.js` for the sounds), and `test_server.py` (the smoke test).
 - `patches/settings-page.patch` adds the Settings page and `requirements.txt` on the branch.
 - `guidance/801-hello-app.md` is copied into your repo as `.launchdarkly/801-hello-app.md`. It is the repository guidance that names `LD_SDK_KEY`.
 - `images/` holds the screenshots in the steps above: the merge button, the approve comment, LaunchDarkly's flag comment, the flag in the LaunchDarkly UI, and the merged PR.

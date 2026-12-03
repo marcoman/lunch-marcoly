@@ -27,6 +27,8 @@ On the rail, the dot's color says who acted: grey for GitHub, blue for LaunchDar
 
 Events on the rail: the pull request opened and merged or closed; each commit; each `LaunchDarkly /` check, with its result; LaunchDarkly's comments (the plan, flag created, or "suggests no changes"); your `@launchdarkly` comments; and the flag's audit log entries, such as created and turned on.
 
+**Changes pulse.** After the first render, a status pill that changes grows, goes bold, and fades back over a couple of seconds: the PR state, a check result, the plan, the flag, and the three source chips. Green means up (on, success, merged, a plan or flag appearing), red means down (off, failed, closed, a source going silent), and amber means a change that is neither. A rising pair of notes plays for up and a falling pair for down. When several things change in one poll, you hear one sound, and bad news wins. These are the same pulse and notes as `99-use-cases/21-tenant-datacenters` and `24-multitenant-datacenter`. A browser keeps a page silent until you click it once, and the About tab has a Volume slider and a Mute box. The app in the frame stays quiet.
+
 The theme toggle in the header sets Auto, Light, or Dark for both the monitor and the framed app. The app is on another port, so the monitor sends it the choice, and the app hides its own toggle while it is framed.
 
 ## What it needs
@@ -121,7 +123,7 @@ You should see `Ran 37 tests` and `OK`. GitHub and LaunchDarkly are replaced by 
 - `python/sources.py` reads GitHub through `gh` and LaunchDarkly through REST.
 - `python/timeline.py` turns what they said into the Next line, the cards, and the rail. It does no input or output.
 - `python/static/` holds the page (`index.html`), the drawer (`drawer.html`), the script (`monitor.js`), and the styles (`monitor.css`).
-- The stylesheet and the theme toggle are the 801 app's own files, in `801-hello-app/app/static/`. The monitor serves them, so the two pages look the same and the theme choice has one source.
+- The stylesheet, the theme toggle, and the sound cues (`app.css`, `theme.js`, `cue.js`) are the 801 app's own files, in `801-hello-app/app/static/`. The monitor serves them, so the two pages look the same and the theme choice has one source.
 - `python/test_monitor.py` is the test.
 
 ## Implementation

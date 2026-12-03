@@ -36,7 +36,7 @@ HERE = Path(__file__).resolve().parent
 RUNNING_VERSION = gitinfo.read(HERE)
 STARTED_AT = time.time()
 STATIC_DIR = HERE / "static"
-STATIC_FILES = {"app.css", "theme.js", "drawer.js", "drawer.html"}  # served at /static/<name>
+STATIC_FILES = {"app.css", "theme.js", "drawer.js", "drawer.html", "cue.js", "live.js"}  # served at /static/<name>
 CONTENT_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -60,6 +60,9 @@ def page(title: str, body: str, user: str | None = None) -> bytes:
         # theme.js is not deferred: it sets the saved theme before the first paint.
         '<script src="/static/theme.js"></script>'
         '<script src="/static/drawer.js" defer></script>'
+        # cue.js plays the status sounds. live.js keeps the header links current without a reload.
+        '<script src="/static/cue.js" defer></script>'
+        '<script src="/static/live.js" defer></script>'
         f'<header class="top"><span class="brand">LaunchDarkly · lab</span>'
         f'<span class="app-banner">{escape(APP_NAME)}</span>{nav}</header>'
         f'<div class="layout"><main>{body}</main>'
@@ -87,6 +90,16 @@ class Handler(BaseHTTPRequestHandler):
         cookie = SimpleCookie(self.headers.get("Cookie", ""))
         token = cookie["session"].value if "session" in cookie else ""
         return SESSIONS.get(token)
+
+    def log_message(self, format: str, *args) -> None:
+        """Print the access log, except for the page's own background checks (see live.js).
+
+        They arrive every few seconds. Skipping them keeps the ld_debug lines easy to see.
+        """
+        headers = getattr(self, "headers", None)
+        if headers is not None and headers.get("X-Lab-Poll"):
+            return
+        super().log_message(format, *args)
 
     def send_bytes(self, status: int, content_type: str, body: bytes) -> None:
         self.send_response(status)

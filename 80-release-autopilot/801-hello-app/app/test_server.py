@@ -13,6 +13,7 @@ touches the real LaunchDarkly or GitHub.
 
 import http.client
 import importlib.util
+import io
 import json
 import logging
 import os
@@ -85,6 +86,19 @@ class SmokeTest(unittest.TestCase):
             _, data = self.request("GET", path)
             self.assertIn(b'<footer class="version">', data, path)
 
+    def test_pages_load_the_sound_and_live_scripts(self):
+        _, data = self.request("GET", "/login")
+        self.assertIn(b'src="/static/cue.js"', data)
+        self.assertIn(b'src="/static/live.js"', data)
+
+    def test_background_polls_are_not_logged_but_page_views_are(self):
+        """live.js asks for the page every few seconds. Those requests would bury the ld_debug lines."""
+        for headers, expect_line in (({"X-Lab-Poll": "1"}, False), ({}, True)):
+            with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                self.request("GET", "/login", headers=headers)
+                time.sleep(0.05)  # the server thread logs after it replies
+            self.assertEqual("GET /login" in err.getvalue(), expect_line, headers)
+
     def test_wrong_password_is_rejected(self):
         response, _ = self.request(
             "POST",
@@ -120,7 +134,7 @@ class SmokeTest(unittest.TestCase):
         response, data = self.request("GET", "/static/drawer.html")
         self.assertEqual(response.status, 200)
         self.assertIn(b'data-tab="code"', data)
-        for name in ("drawer.js", "theme.js"):
+        for name in ("drawer.js", "theme.js", "cue.js", "live.js"):
             response, _ = self.request("GET", "/static/" + name)
             self.assertEqual(response.status, 200, name)
 
@@ -210,6 +224,40 @@ class CodeDeltasTest(unittest.TestCase):
         self.commit("a\nb\n", "Add a settings page")
         self.commit("a\n", deltas.BASELINE_SUBJECT)
         self.assertEqual(deltas.code_deltas(self.app)["deltas"], [])
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class LiveLinksTest(unittest.TestCase):
+    """live.js decides what changed in the header by comparing links. That part runs without a browser."""
+
+    def diff(self, before, after):
+        script = (
+            "const {diffLinks} = require('./static/live.js');"
+            f"console.log(JSON.stringify(diffLinks({json.dumps(before)}, {json.dumps(after)})));"
+        )
+        done = subprocess.run(["node", "-e", script], cwd=Path(__file__).parent, capture_output=True, text=True, check=True)
+        return json.loads(done.stdout)
+
+    def link(self, href, text=None):
+        return {"href": href, "text": text or href.strip("/").title()}
+
+    def test_a_new_link_is_added(self):
+        before = [self.link("/hello"), self.link("/logout")]
+        after = [self.link("/hello"), self.link("/settings"), self.link("/logout")]
+        result = self.diff(before, after)
+        self.assertEqual([item["href"] for item in result["added"]], ["/settings"])
+        self.assertEqual(result["removed"], [])
+
+    def test_a_missing_link_is_removed(self):
+        before = [self.link("/hello"), self.link("/settings"), self.link("/logout")]
+        after = [self.link("/hello"), self.link("/logout")]
+        result = self.diff(before, after)
+        self.assertEqual([item["href"] for item in result["removed"]], ["/settings"])
+        self.assertEqual(result["added"], [])
+
+    def test_the_same_links_are_no_change(self):
+        links = [self.link("/hello"), self.link("/logout")]
+        self.assertEqual(self.diff(links, links), {"added": [], "removed": []})
 
 
 @unittest.skipUnless(shutil.which("git"), "git is not installed")

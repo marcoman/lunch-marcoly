@@ -23,6 +23,13 @@
   <p><strong>This page is about watching Release Autopilot work.</strong> Release Autopilot acts in GitHub and LaunchDarkly, away from your app. You comment on a pull request, a check runs, a flag appears, and the app changes later.</p>
   <p><strong>The idea:</strong> put the cause next to the effect. The timeline lists each event as it happens: the pull request, the LaunchDarkly checks, the plan, your <code>approve flag</code> comment, LaunchDarkly's commit, the merge, and the flag turning on. The app you are testing sits beside it.</p>
   <p><strong>It only reads.</strong> The scripts and you do the acting. The monitor never approves, merges, or toggles. It asks GitHub through <code>gh</code> and LaunchDarkly through its REST API, on your machine, and shows no keys.</p>
+  <p><strong>Sound.</strong> A rising pair plays when something turns on or succeeds, and a falling pair when something turns off or fails. A status pill that changes grows and fades, and the sound matches: up for on, success, or merged, down for off, failure, or closed. Click the page once so the browser allows sound. The app in the frame stays quiet, so you hear each change once.</p>
+  <div class="volume">
+    <label for="sound-volume">Volume</label>
+    <label class="mute"><input id="sound-mute" type="checkbox"> Mute</label>
+    <input id="sound-volume" type="range" min="0" max="100" step="1" value="50">
+    <output id="sound-readout" for="sound-volume">50%</output>
+  </div>
   <p><a href="https://launchdarkly.com/docs/home/release-autopilot">Release Autopilot docs</a></p>
 </section>
 
@@ -33,7 +40,7 @@
     <li><strong>Run the 801 steps.</strong> Preflight, baseline, change, and verify, from the 801 README. This page asks for news every few seconds.</li>
     <li><strong>Read Next.</strong> The line at the top of the Timeline says what is happening or what you should do.</li>
     <li><strong>Approve and merge.</strong> Comment <code>@launchdarkly approve flag</code> on the pull request, then click <strong>Merge pull request</strong>. The rail and the Changes tab show each step.</li>
-    <li><strong>Turn the flag on.</strong> Switch it on, and the flag card and the rail change. Reload the app on the left, and log in again.</li>
+    <li><strong>Turn the flag on.</strong> Switch it on, and the flag card pulses and plays a rising pair. The Settings link in the app on the left appears within a few seconds. If you restarted the app, log in again.</li>
   </ol>
   <p>The commands are in <code>80-release-autopilot/monitor/README.md</code> and <code>801-hello-app/README.md</code> in your lunch-marcoly checkout.</p>
 </section>

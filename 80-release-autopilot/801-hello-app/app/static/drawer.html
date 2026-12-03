@@ -9,7 +9,15 @@
   <p><strong>The idea:</strong> a private repo is ready for Release Autopilot when a pull request in it gets a LaunchDarkly check and a plan. You do not need a flag to prove that. The plan, and your decision on it, is the point.</p>
   <p><strong>This app is the target.</strong> It is a small login-and-hello app that you copy into your own repo. The change is a Settings page that saves choices to a file. A new screen that writes data is the kind of change Release Autopilot may recommend flagging.</p>
   <p><strong>What you will see:</strong> a LaunchDarkly check on the pull request, a comment with the plan, a flag that starts off, and a commit from LaunchDarkly that gates the page. Turn the flag on and the Settings link appears.</p>
+  <p><strong>The header follows the flag.</strong> Every few seconds the page asks the server for itself and compares the header links. When the Settings link appears or disappears, it pulses and plays a sound, with no reload. The page body stays as it is, so a form you are filling in is not lost.</p>
   <p><strong>The footer</strong> names the branch and commit this server started from. After a <code>git pull</code> or a branch switch it tells you to restart, because Python loads the code once. The same short hash appears in the monitor's timeline.</p>
+  <p><strong>Sound.</strong> A rising pair plays when something turns on or succeeds, and a falling pair when something turns off or fails. Click the page once so the browser allows sound. Inside the monitor, the monitor plays the sound and this page stays quiet.</p>
+  <div class="volume">
+    <label for="sound-volume">Volume</label>
+    <label class="mute"><input id="sound-mute" type="checkbox"> Mute</label>
+    <input id="sound-volume" type="range" min="0" max="100" step="1" value="50">
+    <output id="sound-readout" for="sound-volume">50%</output>
+  </div>
   <p><a href="https://launchdarkly.com/docs/home/release-autopilot">Release Autopilot docs</a></p>
 </section>
 
@@ -22,7 +30,7 @@
     <li><strong>Approve the flag.</strong> You reply <code>@launchdarkly approve flag</code> on the pull request, and LaunchDarkly creates the flag (off) and pushes a commit that gates the page.</li>
     <li><strong>Merge and pull.</strong> You click <strong>Merge pull request</strong> on GitHub, not <strong>Squash and merge</strong>, then bring the merged code into your clone. The Code tab then shows one change per commit.</li>
     <li><strong>Install and run.</strong> Installs the LaunchDarkly SDK into the shared virtual environment, then starts the app with it.</li>
-    <li><strong>Turn the flag on.</strong> Switches the flag on in one environment, and the Settings link appears after you log in again.</li>
+    <li><strong>Turn the flag on.</strong> Switches the flag on in one environment, and the Settings link appears in a few seconds, with no reload.</li>
   </ol>
   <p>The commands for each step are in <code>80-release-autopilot/801-hello-app/README.md</code> in your lunch-marcoly checkout.</p>
 </section>

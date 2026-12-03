@@ -46,13 +46,14 @@ import timeline  # noqa: E402
 
 PORT = 18000
 STATIC_DIR = HERE / "static"
-SHARED_DIR = SERIES / "801-hello-app" / "app" / "static"  # the lab's stylesheet and theme toggle
+SHARED_DIR = SERIES / "801-hello-app" / "app" / "static"  # the lab's stylesheet, theme toggle, and sound cues
 
-# Only these files are served, at /static/<name>. The two shared files come from the 801 app,
-# so the look and the theme choice have one source.
+# Only these files are served, at /static/<name>. The three shared files come from the 801 app,
+# so the look, the theme choice, and the status sounds have one source.
 STATIC_FILES = {
     "app.css": SHARED_DIR / "app.css",
     "theme.js": SHARED_DIR / "theme.js",
+    "cue.js": SHARED_DIR / "cue.js",
     "monitor.css": STATIC_DIR / "monitor.css",
     "monitor.js": STATIC_DIR / "monitor.js",
     "drawer.html": STATIC_DIR / "drawer.html",

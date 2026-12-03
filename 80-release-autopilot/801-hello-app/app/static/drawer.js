@@ -148,6 +148,7 @@
         tab.addEventListener("click", function () { show(tab.dataset.tab); });
       });
       addSplitter();
+      if (window.labCue) window.labCue.bind(drawer); // the Volume and Mute controls on About
       show("about");
     });
 })();

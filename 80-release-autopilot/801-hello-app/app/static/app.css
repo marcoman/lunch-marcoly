@@ -234,3 +234,45 @@ footer.version {
 footer.version code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--header-ink); }
 footer.version .subject { font-style: italic; }
 footer.version .stale { display: block; margin-top: 0.2rem; color: var(--warn-on-dark); font-weight: 600; }
+
+/* Status pulses: when something changes, its pill grows, goes bold, and fades back over a
+   couple of seconds. Green means up (on, success), red means down (off, failure), and amber
+   means a change with no good or bad in it. cue.js plays the matching sound. */
+.pulse-up, .pulse-down, .pulse-flat {
+  display: inline-block;
+  transform-origin: center;
+  border-radius: 999px;
+  animation-duration: 2.4s;
+  animation-timing-function: ease-out;
+}
+.pulse-up { animation-name: pulse-up; }
+.pulse-down { animation-name: pulse-down; }
+.pulse-flat { animation-name: pulse-flat; }
+@keyframes pulse-up {
+  0%, 45% { color: #14301c; background-color: #a5d6a7; box-shadow: 0 0 0 0.3rem #a5d6a7; font-weight: 750; transform: scale(var(--pulse-scale, 1.35)); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0.3rem transparent; transform: scale(1); }
+}
+@keyframes pulse-down {
+  0%, 45% { color: #4a1515; background-color: #ef9a9a; box-shadow: 0 0 0 0.3rem #ef9a9a; font-weight: 750; transform: scale(var(--pulse-scale, 1.35)); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0.3rem transparent; transform: scale(1); }
+}
+@keyframes pulse-flat {
+  0%, 45% { color: #3b2f00; background-color: #ffe08a; box-shadow: 0 0 0 0.3rem #ffe08a; font-weight: 750; transform: scale(var(--pulse-scale, 1.35)); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0.3rem transparent; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-up, .pulse-down, .pulse-flat { animation: none; transform: none; font-weight: 750; }
+  .pulse-up { color: #14301c; background-color: #a5d6a7; }
+  .pulse-down { color: #4a1515; background-color: #ef9a9a; }
+  .pulse-flat { color: #3b2f00; background-color: #ffe08a; }
+}
+/* A whole line of text pulses gently: scaled 1.35 times, it would cover its neighbors. */
+.pulse-up.big, .pulse-down.big, .pulse-flat.big { --pulse-scale: 1.08; transform-origin: left center; border-radius: 6px; }
+/* A link that just left the header stays as a faded ghost while its pulse plays. */
+.top nav a.ghost { text-decoration: line-through; pointer-events: none; }
+
+/* Volume control on the About tab. */
+.volume { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.2rem 0.55rem; margin: 0 0 0.85rem; }
+.volume .mute { display: flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+.volume input[type="range"] { grid-column: 1; width: 100%; margin: 0; accent-color: var(--accent); }
+.volume output { grid-column: 2; min-width: 2.5rem; text-align: right; font-size: 0.8rem; color: var(--muted); }

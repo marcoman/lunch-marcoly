@@ -455,6 +455,7 @@ class HttpTest(unittest.TestCase):
         self.assertIn("LaunchDarkly · lab", text)
         self.assertIn("/static/app.css", text)
         self.assertIn("/static/theme.js", text)
+        self.assertIn("/static/cue.js", text)
         _, drawer = self.request("GET", "/static/drawer.html")
         for tab in ("Timeline", "Changes", "About", "Steps"):
             self.assertIn(f">{tab}<", drawer.decode())
@@ -467,7 +468,7 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(set(state), {"updated", "config", "sources", "pr", "checks", "proposal", "flag", "events", "changes", "next"})
 
     def test_static_files_come_from_an_allowlist(self):
-        for name in ("app.css", "theme.js", "monitor.css", "monitor.js", "drawer.html"):
+        for name in ("app.css", "theme.js", "cue.js", "monitor.css", "monitor.js", "drawer.html"):
             self.assertEqual(self.request("GET", f"/static/{name}")[0].status, 200, name)
         for path in ("/static/server.py", "/static/../server.py", "/static/%2e%2e/server.py", "/nope"):
             self.assertEqual(self.request("GET", path)[0].status, 404, path)
