@@ -223,8 +223,11 @@ cmd_verify() {
     done <<< "$checks"
   fi
 
+  # Pick the comments by who wrote them, not by what they say. The plan names the product
+  # only in lowercase links (app.launchdarkly.com), and your own "@launchdarkly approve flag"
+  # reply would match a text search. The bot's login is launchdarkly[bot].
   comments="$(gh api "repos/${name_with_owner}/issues/${number}/comments" \
-    --jq '.[] | select(.body | test("LaunchDarkly")) | .body' | head -c 600 || true)"
+    --jq '.[] | select(.user.login | test("^launchdarkly"; "i")) | .body' | head -c 600 || true)"
   if [[ -n "$comments" ]]; then
     echo "${B}--- LaunchDarkly comment (first 600 chars) ---${N}"
     echo "$comments"
