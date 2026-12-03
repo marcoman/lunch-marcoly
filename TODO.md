@@ -38,6 +38,10 @@ New stubs (README only, not built):
 - [29-rollout-notifications](99-use-cases/29-rollout-notifications/) — follow the short progressive rollout. Email, and Slack when the app is installed. Not a 10-series number. Guarded-rollout mail stays the regression path in 15 and 23.
 - [30-pii](99-use-cases/30-pii/) — data-entry screen. Region is a public attribute, email is private and still targets, the child's name is never on the context. Searchable context, opaque key. Python **:8790**.
 
+## Cross-cutting
+
+- **Reconcile the LaunchDarkly environment variable names.** The repo uses them inconsistently today. `project.md` defines `LD_SDK_KEY` (server-side SDK key), `LD_API_ACCESS_TOKEN` (REST examples), and `LD_ACCESS_TOKEN` (Terraform), plus `LD_PROJECT_KEY`, `LD_ENVIRONMENT_KEY`, and `LD_API_HOST`. [801-hello-app](80-release-autopilot/801-hello-app/) uses `LD_ACCESS_TOKEN` for its REST calls and falls back to `LD_API_ACCESS_TOKEN`. Pick one token name for REST and Terraform. Then update `project.md`, every example's README and scripts, and remove the fallback from `prove-setup.sh`.
+
 ## Don't do
 
 | Idea | Why not |
