@@ -6,7 +6,7 @@ This is the first example in the 80 series. You copy a small Python web app into
 
 The names carry the example number. The folder in your repo is `801-hello-app/`, and the PR branch is `801-settings-page`. Match them on GitHub to this folder in `lunch-marcoly`.
 
-The flag key is not fixed by this README. Release Autopilot names it in the plan, and the gate it adds uses that key. In the lab's run the key was `enable-settings-page`. The script reads the key from `801-hello-app/server.py` in your repo, so `flag` and `reset --delete-flag` always act on the flag the code uses.
+The flag key is not fixed by this README. Release Autopilot names it in the plan, and the gate it adds uses that key. Your run may get a different name. One run got `settings-page`, and an earlier lab run got `enable-settings-page`. The script reads the key from `801-hello-app/server.py` in your repo, so `flag` and `reset --delete-flag` always act on the flag the code uses.
 
 Docs: [Setting up Release Autopilot](https://launchdarkly.com/docs/home/release-autopilot/setup) · [Release Autopilot FAQ](https://launchdarkly.com/docs/home/release-autopilot/faq)
 
@@ -110,11 +110,15 @@ If the plan recommends a flag, comment on the PR:
 @launchdarkly approve flag
 ```
 
+![A PR comment with "@launchdarkly approve flag", and the gate commit below it](images/approve-flag-comment.png)
+
 LaunchDarkly then does three things:
 
 1. Creates the boolean flag the plan names. It starts **off**. The gate in the commit uses that key, and `flag` reads it from `801-hello-app/server.py`.
 2. Pushes one commit to `801-settings-page` that gates the Settings link and both `/settings` handlers behind the flag. The commit is authored by LaunchDarkly and co-authored by you.
 3. Leaves a comment saying no release is configured. Auto-releasing is off, so nothing is released. Do not reply `@launchdarkly approve release` for this example.
+
+![LaunchDarkly's bot comment: flag created, key settings-page, no release configured](images/flag-created-comment.png)
 
 The flag is off, so the merged app looks the same as before, except the Settings link is hidden.
 
@@ -123,6 +127,13 @@ Check the code in that commit. It should read the SDK key from `LD_SDK_KEY`, bec
 ## Merge and pick up the change
 
 1. Click **Merge pull request** on GitHub. Do not use **Squash and merge**. The PR holds two commits: yours and LaunchDarkly's. A merge commit keeps them separate, so the Code tab shows two changes. A squash folds them into one, and the tab shows a single combined change.
+
+   ![The GitHub PR box with all checks passed and the Merge pull request button](images/merge-pull-request.png)
+
+   After the merge, GitHub confirms it and offers to delete the branch:
+
+   ![GitHub: pull request successfully merged and closed](images/merged-pull-request.png)
+
 2. In your clone, switch to `main` and pull. This brings in the merged code, including the gated page.
 
    ```bash
@@ -167,6 +178,10 @@ The Settings page appears when the app can reach LaunchDarkly and the flag is on
    bash "$LAB/scripts/prove-setup.sh" flag on
    ```
 
+   The flag in LaunchDarkly, off in production, with the key the code uses:
+
+   ![The LaunchDarkly flag list: Settings page, key settings-page, Off in Production](images/flag-in-launchdarkly.png)
+
    `flag status` only reads. `flag on` and `flag off` change the flag in the one environment the script prints on its first line. Run both from your private repo clone, because the script reads the flag key from `801-hello-app/server.py` there. The first line of output shows that key, so check it matches the flag you see in LaunchDarkly.
 
 3. Restart the app and log in again. `VENV` is the variable from the install step. Set it again if you opened a new shell:
@@ -179,6 +194,54 @@ The Settings page appears when the app can reach LaunchDarkly and the flag is on
 The Settings link appears. Choose right- or left-handed and Star Wars or Star Trek, then save. The choices go to `801-hello-app/data/settings.json`, which is git-ignored.
 
 To hide the page again, run `flag off`. Reload the app and log in again. The script reaches LaunchDarkly through the REST API with your access token. It doesn't touch your SDK key.
+
+### What the app prints
+
+The gate that Release Autopilot writes fails quietly. With no SDK, no SDK key, or the wrong environment, the flag just reads as off. So the app calls `ld_debug.install()` at startup (see `app/ld_debug.py`), and it logs what happens in the terminal where you run it. Here is a healthy run:
+
+```text
+11:29:17 lab      python: /path/to/.venv/bin/python
+11:29:17 lab      LD_SDK_KEY: set
+11:29:17 lab      SDK: launchdarkly-server-sdk 9.21.1
+11:29:18 lab      client: initialized, it has flag data from LaunchDarkly
+11:29:18 lab      data source: valid
+11:29:18 lab      flag settings-page for demo: off (first evaluation, reason: FALLTHROUGH)
+11:31:02 lab      flag settings-page for demo changed: off -> on
+```
+
+- The first three lines print as the app starts. The `client:` and `data source:` lines appear when the app first uses the SDK, usually the first page you load after you log in.
+- The `flag` line appears once for each flag and user, with the reason the SDK gives. It doesn't repeat on every page load.
+- The `changed` line appears when the flag's value changes in LaunchDarkly, even if nobody loads a page. It uses the SDK's flag change listener. Turn the flag on or off, and you should see the line within seconds.
+- The key is never printed. The line says only `set` or `not set`.
+
+Before the gate exists, the baseline doesn't use the SDK. The `SDK: not installed` line is normal then.
+
+| You see | It means |
+|---|---|
+| `LD_SDK_KEY: not set` | The shell that started the app doesn't have the key. Export it, then restart the app |
+| `SDK: not installed in this Python` | You started the app with a Python that lacks the SDK. Start it with the venv's Python |
+| `client: NOT initialized` | The SDK couldn't get flag data from LaunchDarkly. Read the `data source:` line below it |
+| `data source: ... HTTP 401 ... rejected the SDK key` | The key is wrong, or it isn't the server-side key |
+| `reason: ERROR FLAG_NOT_FOUND` | The flag key isn't in the environment of your SDK key. Check the key against the code, and the environment against the flag |
+| `reason: OFF` | The flag is off in the environment of your SDK key |
+| `reason: ERROR CLIENT_NOT_READY` | The SDK hasn't connected yet, so the app got the default (off) |
+| `data source: interrupted` | The SDK lost its connection. It keeps the last flag values and reconnects |
+
+The SDK's own messages, from the standard `ldclient` logger, show up in the same output. Docs: [SDK logging](https://launchdarkly.com/docs/sdk/features/logging) · [Flag change listeners](https://launchdarkly.com/docs/sdk/features/flag-changes) · [Monitoring SDK status](https://launchdarkly.com/docs/sdk/features/monitoring) · [Evaluation reasons](https://launchdarkly.com/docs/sdk/features/evaluation-reasons)
+
+### If the Settings link doesn't appear
+
+Read the log lines above first. If they don't explain it, check these in order, from your private repo clone:
+
+| Check | Command | What you should see |
+|---|---|---|
+| The Python that runs the app has the SDK | `"$VENV/bin/python" -c "import ldclient"` | No error. A plain `python3` often doesn't have the SDK, so start the app with the venv's Python |
+| The shell that runs the app has the SDK key | `test -n "$LD_SDK_KEY" && echo set` | `set`. Export it in the same shell, then restart the app |
+| The SDK key and the flag share an environment | Compare the environment of your SDK key with the one the flag is on in | Same environment. The flag list shows one column per environment |
+| The flag is on | `bash "$LAB/scripts/prove-setup.sh" flag status` | The key from `server.py`, and `on` in `LD_ENVIRONMENT_KEY` |
+| One app is on the port | `lsof -nP -iTCP:18010 -sTCP:LISTEN` | One process, started from your private repo. An older copy on `:18010` keeps answering, and the new one fails with "address already in use" |
+
+Once the SDK connects, flag changes reach the running app within seconds. You restart only after you change the SDK key or the environment.
 
 ## What the result means
 
@@ -244,7 +307,9 @@ cd 801-hello-app
 python3 -m unittest test_server
 ```
 
-You should see `Ran 15 tests` and `OK`. The test starts the app on a free port, checks the pages, the static files, the theme script, and the Code tab's data, then stops. The Code tab tests build throwaway git repos in a temp folder, so they need `git`. Without git, they skip.
+You should see `Ran 22 tests` and `OK`. The test starts the app on a free port, checks the pages, the static files, the theme script, and the Code tab's data, then stops. The Code tab tests build throwaway git repos in a temp folder, so they need `git`. Without git, they skip.
+
+Four more tests run the debug logging against the real SDK and a fake LaunchDarkly stream on localhost. They check the startup lines, a flag change, a missing flag, and a rejected key. Without the SDK in that Python, they skip, and you see `OK (skipped=4)`. Nothing reaches the real LaunchDarkly.
 
 You can run the same command from the lab checkout, in `80-release-autopilot/801-hello-app/app`. There the Code tab reports no baseline, and the test still passes.
 
@@ -271,8 +336,9 @@ Open http://127.0.0.1:18010 and log in as `demo` / `demo`. When you're done, pre
 
 ## Files
 
-- `app/` is the web app that gets copied into your repo as `801-hello-app/`. It holds `server.py` (the app), `deltas.py` (reads git for the Code tab), `static/` (the stylesheet, the theme toggle, and the drawer), and `test_server.py` (the smoke test).
+- `app/` is the web app that gets copied into your repo as `801-hello-app/`. It holds `server.py` (the app), `deltas.py` (reads git for the Code tab), `ld_debug.py` (logs what the LaunchDarkly SDK and the flag do), `static/` (the stylesheet, the theme toggle, and the drawer), and `test_server.py` (the smoke test).
 - `patches/settings-page.patch` adds the Settings page and `requirements.txt` on the branch.
 - `guidance/801-hello-app.md` is copied into your repo as `.launchdarkly/801-hello-app.md`. It is the repository guidance that names `LD_SDK_KEY`.
-- `scripts/flag_key.py` reads the flag key from the `variation()` call in your repo's `server.py`. The script uses it for `flag` and `reset --delete-flag`.
+- `images/` holds the screenshots in the steps above: the merge button, the approve comment, LaunchDarkly's flag comment, the flag in the LaunchDarkly UI, and the merged PR.
+- `scripts/flag_key.py` finds the flag key your repo's `server.py` passes to `variation()`. The key can be a string in the call, a module constant, or a parameter that callers fill in. The script uses it for `flag` and `reset --delete-flag`.
 - `scripts/prove-setup.sh` runs the steps and prints next steps: `preflight`, `baseline`, `change`, `verify`, `flag status|on|off`, and `reset`. The first four need only `gh` and `git`. `flag` and `reset --delete-flag` call the LaunchDarkly REST API with your access token. The script never approves a flag.

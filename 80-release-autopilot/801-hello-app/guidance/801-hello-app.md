@@ -11,3 +11,4 @@ The app in `801-hello-app/` uses the LaunchDarkly Python server SDK (`launchdark
 - Evaluate boolean flags with `variation(flag_key, context, False)`. Build a user context keyed by the logged-in username.
 - When `LD_SDK_KEY` is not set, or the SDK is not installed, every flag falls back to off.
 - The SDK is listed in `801-hello-app/requirements.txt`.
+- `801-hello-app/ld_debug.py` already logs SDK startup, flag evaluations, and flag changes. Leave it as it is, and do not add other logging for the SDK.

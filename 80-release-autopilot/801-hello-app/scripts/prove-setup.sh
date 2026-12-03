@@ -72,7 +72,7 @@ resolve_flag_key() {
   keys="$(python3 "${HERE}/scripts/flag_key.py" "$file")" || die "could not read ${file}"
   count="$(printf '%s' "$keys" | grep -c . || true)"
   case "$count" in
-    0) die "no variation() call in ${file}, so there is no flag key to use. Has the gate been merged and pulled?" ;;
+    0) die "found no flag key in ${file}: no variation() call, or its key is built at run time. Has the gate been merged and pulled?" ;;
     1) FLAG_KEY="$keys" ;;
     *) die "more than one flag key in ${file}: $(printf '%s' "$keys" | tr '\n' ' '). This script handles one flag" ;;
   esac

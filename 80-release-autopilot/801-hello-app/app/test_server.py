@@ -6,20 +6,29 @@ Run from this folder:
 
 It starts the app on a free port, checks the pages, the static files, and the Code tab's
 data, then stops. The code-delta tests build throwaway git repos in a temp folder, so they
-need git and skip without it. Nothing here touches LaunchDarkly or GitHub.
+need git and skip without it. The ld_debug tests that need the LaunchDarkly SDK talk to a
+fake LaunchDarkly stream on localhost and skip when the SDK is not installed. Nothing here
+touches the real LaunchDarkly or GitHub.
 """
 
 import http.client
+import importlib.util
 import json
+import logging
+import os
+import queue
 import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
-from http.server import HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 import deltas
+import ld_debug
 import server
 
 
@@ -191,6 +200,187 @@ class CodeDeltasTest(unittest.TestCase):
         self.commit("a\nb\n", "Add a settings page")
         self.commit("a\n", deltas.BASELINE_SUBJECT)
         self.assertEqual(deltas.code_deltas(self.app)["deltas"], [])
+
+
+HAVE_SDK = importlib.util.find_spec("ldclient") is not None
+
+
+def flag_json(value: bool, version: int) -> dict:
+    """A boolean flag as LaunchDarkly's stream sends it: on, serving `value` to everyone."""
+    return {
+        "key": "settings-page",
+        "version": version,
+        "on": True,
+        "salt": "s",
+        "fallthrough": {"variation": 0 if value else 1},
+        "offVariation": 1,
+        "variations": [True, False],
+    }
+
+
+class FakeStream(ThreadingHTTPServer):
+    """Just enough of LaunchDarkly's streaming endpoint for the SDK: one flag, then patches.
+
+    `status` other than 200 makes it answer every request with that error, such as 401
+    for a rejected SDK key.
+    """
+
+    daemon_threads = True
+
+    def __init__(self, status: int = 200):
+        super().__init__(("127.0.0.1", 0), FakeStreamHandler)
+        self.status = status
+        self.events: queue.Queue = queue.Queue()
+        self.url = f"http://127.0.0.1:{self.server_address[1]}"
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+    def push(self, event: str, data: dict) -> None:
+        self.events.put((event, data))
+
+
+class FakeStreamHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"  # the SDK reads the stream as chunked server-sent events
+
+    def log_message(self, *args) -> None:
+        pass
+
+    def chunk(self, text: str) -> None:
+        data = text.encode()
+        self.wfile.write(f"{len(data):x}\r\n".encode() + data + b"\r\n")
+        self.wfile.flush()
+
+    def do_GET(self) -> None:
+        if self.server.status != 200:
+            self.send_response(self.server.status)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        first = {"data": {"flags": {"settings-page": flag_json(False, 1)}, "segments": {}}}
+        self.chunk("event: put\ndata: " + json.dumps(first) + "\n\n")
+        while True:
+            try:
+                event, data = self.server.events.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            self.chunk(f"event: {event}\ndata: {json.dumps(data)}\n\n")
+
+
+class LdDebugTest(unittest.TestCase):
+    def setUp(self):
+        # basicConfig would add a stderr handler to the whole test run. assertLogs does not need it.
+        patcher = mock.patch("logging.basicConfig")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(ld_debug.uninstall)
+
+    def test_without_the_sdk_it_says_so(self):
+        env = {k: v for k, v in os.environ.items() if k != "LD_SDK_KEY"}
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch("importlib.util.find_spec", return_value=None):
+            with self.assertLogs("lab", level="INFO") as logs:
+                ld_debug.install()
+        text = "\n".join(logs.output)
+        self.assertIn("LD_SDK_KEY: not set", text)
+        self.assertIn("SDK: not installed", text)
+
+    def test_key_is_never_printed(self):
+        with mock.patch.dict(os.environ, {"LD_SDK_KEY": "sdk-secret-value"}):
+            with self.assertLogs("lab", level="INFO") as logs:
+                ld_debug.install()
+        text = "\n".join(logs.output)
+        self.assertIn("LD_SDK_KEY: set", text)
+        self.assertNotIn("sdk-secret-value", text)
+
+    def test_install_twice_hooks_once(self):
+        with self.assertLogs("lab", level="INFO") as logs:
+            ld_debug.install()
+            ld_debug.install()
+        self.assertEqual(sum("python:" in line for line in logs.output), 1)
+
+
+@unittest.skipUnless(HAVE_SDK, "launchdarkly-server-sdk is not installed")
+class LdDebugSdkTest(unittest.TestCase):
+    """Runs the real SDK against a fake stream on localhost."""
+
+    def setUp(self):
+        from ldclient import Context
+        from ldclient.client import LDClient
+        from ldclient.config import Config
+
+        patcher = mock.patch("logging.basicConfig")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        # Keep the SDK's own warnings, such as the rejected key, out of the test output.
+        sdk_logger = logging.getLogger("ldclient")
+        old_level = sdk_logger.level
+        sdk_logger.setLevel(logging.CRITICAL)
+        self.addCleanup(sdk_logger.setLevel, old_level)
+
+        self.LDClient, self.Config = LDClient, Config
+        self.context = Context.builder("demo").kind("user").build()
+        self.addCleanup(ld_debug.uninstall)
+        ld_debug.install()
+
+    def client_for(self, stream: FakeStream, start_wait: float = 5):
+        self.addCleanup(stream.server_close)  # cleanups run last-in first-out: shutdown, then close
+        self.addCleanup(stream.shutdown)
+        config = self.Config(
+            "sdk-test-key", base_uri=stream.url, stream_uri=stream.url, events_uri=stream.url, send_events=False
+        )
+        client = self.LDClient(config, start_wait=start_wait)
+        self.addCleanup(client.close)
+        return client
+
+    def wait_for(self, logs, text: str, seconds: float = 5) -> None:
+        deadline = time.time() + seconds
+        while time.time() < deadline:
+            if any(text in line for line in logs.output):
+                return
+            time.sleep(0.05)
+        self.fail(f"{text!r} not logged. Got:\n" + "\n".join(logs.output))
+
+    def test_startup_first_evaluation_and_change_are_logged(self):
+        stream = FakeStream()
+        with self.assertLogs("lab", level="INFO") as logs:
+            client = self.client_for(stream)
+            self.assertFalse(client.variation("settings-page", self.context, False))
+            stream.push("patch", {"path": "/flags/settings-page", "data": flag_json(True, 2)})
+            # No page load needed: the flag change listener reports it by itself.
+            self.wait_for(logs, "changed: off -> on")
+        text = "\n".join(logs.output)
+        self.assertIn("client: initialized", text)
+        self.assertIn("data source: valid", text)
+        self.assertIn("flag settings-page for demo: off (first evaluation, reason: FALLTHROUGH)", text)
+
+    def test_repeat_evaluations_do_not_log_again(self):
+        stream = FakeStream()
+        with self.assertLogs("lab", level="INFO") as logs:
+            client = self.client_for(stream)
+            for _ in range(5):
+                client.variation("settings-page", self.context, False)
+        self.assertEqual(sum("first evaluation" in line for line in logs.output), 1)
+
+    def test_a_flag_missing_from_the_environment_is_called_out(self):
+        stream = FakeStream()
+        with self.assertLogs("lab", level="INFO") as logs:
+            client = self.client_for(stream)
+            client.variation("no-such-flag", self.context, False)
+        self.assertIn("FLAG_NOT_FOUND", "\n".join(logs.output))
+        self.assertIn("not in the environment of your SDK key", "\n".join(logs.output))
+
+    def test_a_rejected_sdk_key_is_called_out(self):
+        stream = FakeStream(status=401)
+        with self.assertLogs("lab", level="INFO") as logs:
+            client = self.client_for(stream, start_wait=1)
+            client.variation("settings-page", self.context, False)
+        text = "\n".join(logs.output)
+        self.assertIn("client: NOT initialized", text)
+        self.assertIn("HTTP 401", text)
+        self.assertIn("rejected the SDK key", text)
+        self.assertIn("CLIENT_NOT_READY", text)
 
 
 if __name__ == "__main__":

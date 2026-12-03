@@ -23,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
 
+import ld_debug
 from deltas import code_deltas
 
 PORT = 18010
@@ -147,5 +148,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    # Lab aid: logs whether the LaunchDarkly SDK loads and what each flag does.
+    # It works with any gate Release Autopilot adds. See ld_debug.py.
+    ld_debug.install()
     print(f"801 hello app on http://127.0.0.1:{PORT}  (demo / demo)")
     HTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
