@@ -91,7 +91,7 @@ body {
 /* Two columns: the page, then the drawer. Stacks on narrow screens. */
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+  grid-template-columns: minmax(0, 1fr) var(--drawer-width, minmax(16rem, 24rem));
   gap: 1.5rem;
   max-width: 68rem;
   margin: 2rem auto;
@@ -138,7 +138,36 @@ button {
 button:hover { filter: brightness(1.08); }
 
 /* Drawer: underline tabs above one panel at a time. */
-.drawer { align-self: start; padding: 1rem 1.25rem 1.25rem; }
+.drawer { align-self: start; position: relative; padding: 1rem 1.25rem 1.25rem; }
+
+/* Splitter on the drawer's left edge. The invisible 12px strip is the drag target. */
+.grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -6px;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.grip::after {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  bottom: 1rem;
+  left: 5px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.grip:hover::after,
+.grip:focus-visible::after,
+body.resizing .grip::after { background: var(--accent); }
+.grip:focus-visible { outline: none; }
+body.resizing, body.resizing * { cursor: col-resize; user-select: none; }
+@media (max-width: 52rem) {
+  .grip { display: none; }
+}
 .tabs { display: flex; gap: 1rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
 .tabs button {
   background: none;
@@ -173,7 +202,13 @@ button:hover { filter: brightness(1.08); }
   max-height: 24rem;
   font: 0.76rem/1.45 ui-monospace, Menlo, Consolas, monospace;
 }
-.diff .line { display: block; min-height: 1.45em; padding: 0 0.7rem; white-space: pre; }
+.diff .line {
+  display: block;
+  min-height: 1.45em;
+  padding: 0 0.7rem;
+  white-space: pre-wrap;      /* keep the indent, but wrap long lines at the drawer edge */
+  overflow-wrap: anywhere;
+}
 .diff .add { background: var(--add-bg); }
 .diff .del { background: var(--del-bg); }
 .diff .hunk { color: var(--muted); }

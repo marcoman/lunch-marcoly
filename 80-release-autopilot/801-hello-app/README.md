@@ -47,6 +47,8 @@ The page has a drawer on the right with three tabs. **About** says what this exa
 
 A toggle in the header switches the color theme: **Auto** follows your operating system, **Light** and **Dark** override it. The choice is saved in your browser. The styles are one hand-written file, `app/static/app.css`.
 
+The drawer's left edge is a splitter. Drag it to make the drawer wider or narrower. Tab to it and use the left and right arrow keys, or double-click it to go back to the default width. The width is saved in your browser. Long diff lines wrap at the drawer edge.
+
 ## Steps
 
 Run the script from inside a clone of your private repo. Set `LAB` to the path of this folder in your `lunch-marcoly` checkout. Use `export LAB=...` with no spaces around the `=`. Without the `=`, zsh runs `LAB` as a command and fails with `command not found: LAB`.
@@ -222,6 +224,44 @@ bash "$LAB/scripts/prove-setup.sh" reset --delete-flag
 This **deletes** the `settings-page` flag in your project and cannot be undone. It needs `LD_PROJECT_KEY` and `LD_ACCESS_TOKEN`. Delete it only if it is the flag from this example. If `settings-page` still exists on a fresh run, Release Autopilot may reuse it or pick a different key, so the run no longer matches this README. Deleting it keeps the example repeatable.
 
 Add `--yes` to skip the prompt, for example in a script. Your venv stays where it is. To remove it, run `rm -rf "$LAB/../.venv"`.
+
+## Diagnostics (optional)
+
+These checks are not part of the workflow above. Use them to show the app works on its own, without GitHub or LaunchDarkly, or to find out why something seems off. Neither one changes your repo or your LaunchDarkly project.
+
+### Smoke test
+
+From your private repo clone, after `baseline`:
+
+```bash
+cd 801-hello-app
+python3 -m unittest test_server
+```
+
+You should see `Ran 15 tests` and `OK`. The test starts the app on a free port, checks the pages, the static files, the theme script, and the Code tab's data, then stops. The Code tab tests build throwaway git repos in a temp folder, so they need `git`. Without git, they skip.
+
+You can run the same command from the lab checkout, in `80-release-autopilot/801-hello-app/app`. There the Code tab reports no baseline, and the test still passes.
+
+### Patched copy, without a PR
+
+This applies the settings patch to a scratch copy of the baseline, runs it, and shows the Settings page and the Code tab. It skips the LaunchDarkly gate, so the Settings link is always visible here.
+
+```bash
+rm -rf /tmp/801-patched
+mkdir -p /tmp/801-patched/801-hello-app
+cp -R ~/code/lunch-marcoly/80-release-autopilot/801-hello-app/app/. /tmp/801-patched/801-hello-app/
+cd /tmp/801-patched
+git init -q
+git add -A
+git commit -qm "801-hello-app: login, hello, and logout baseline"
+git apply ~/code/lunch-marcoly/80-release-autopilot/801-hello-app/patches/settings-page.patch
+git add -A
+git commit -qm "Add a settings page"
+cd 801-hello-app
+python3 server.py
+```
+
+Open http://127.0.0.1:18010 and log in as `demo` / `demo`. When you're done, press Ctrl+C and run `rm -rf /tmp/801-patched`. If `git commit` says "Please tell me who you are", set your name and email once with `git config --global user.name` and `git config --global user.email`.
 
 ## Files
 
