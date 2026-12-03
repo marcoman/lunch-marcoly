@@ -41,7 +41,11 @@ A small Python 3 web server. The baseline has no dependencies, so you can run it
 python3 801-hello-app/server.py
 ```
 
-Open http://127.0.0.1:8801 and log in as `demo` / `demo`. The login is fake on purpose. This is a teaching app, not an example of real authentication.
+Open http://127.0.0.1:18010 and log in as `demo` / `demo`. The login is fake on purpose. This is a teaching app, not an example of real authentication.
+
+The page has a drawer on the right with three tabs. **About** says what this example is for. **Steps** lists the eight steps with one sentence each, and points to this README for the commands. **Code** shows what changed in `server.py` since the baseline, one commit at a time, read from git. It starts empty. After you merge the Settings change and pull, the Settings page appears as a short diff. After you merge LaunchDarkly's commit, the flag gate appears as a second one, labeled as a LaunchDarkly commit. It needs `git` and an app that runs from your private repo clone. Run from the `lunch-marcoly` folder, it says there is nothing to show.
+
+A toggle in the header switches the color theme: **Auto** follows your operating system, **Light** and **Dark** override it. The choice is saved in your browser. The styles are one hand-written file, `app/static/app.css`.
 
 ## Steps
 
@@ -64,6 +68,8 @@ bash "$LAB/scripts/prove-setup.sh" preflight
 ```bash
 bash "$LAB/scripts/prove-setup.sh" baseline
 ```
+
+Optional check, with no network access: `cd 801-hello-app && python3 -m unittest test_server` runs a smoke test on the app. It starts the app on a free port, checks login, the hello and logout pages, the static files, and the Code tab, then stops.
 
 **3. Change.** Creates the branch `801-settings-page`, applies the patch, pushes it, and opens a non-draft PR. The patch adds the Settings page and `requirements.txt`.
 
@@ -110,7 +116,7 @@ Check the code in that commit. It should read the SDK key from `LD_SDK_KEY`, bec
 
 ## Merge and pick up the change
 
-1. Merge the PR on GitHub.
+1. Merge the PR on GitHub with **Create a merge commit**, not squash. The PR holds two commits: yours and LaunchDarkly's. A merge commit keeps them separate, so the Code tab shows two changes. A squash folds them into one, and the tab shows a single combined change. Both merge fine otherwise.
 2. In your clone, switch to `main` and pull. This brings in the merged code, including the gated page.
 
    ```bash
@@ -219,7 +225,7 @@ Add `--yes` to skip the prompt, for example in a script. Your venv stays where i
 
 ## Files
 
-- `app/` is the web app that gets copied into your repo as `801-hello-app/`.
+- `app/` is the web app that gets copied into your repo as `801-hello-app/`. It holds `server.py` (the app), `deltas.py` (reads git for the Code tab), `static/` (the stylesheet, the theme toggle, and the drawer), and `test_server.py` (the smoke test).
 - `patches/settings-page.patch` adds the Settings page and `requirements.txt` on the branch.
 - `guidance/801-hello-app.md` is copied into your repo as `.launchdarkly/801-hello-app.md`. It is the repository guidance that names `LD_SDK_KEY`.
 - `scripts/prove-setup.sh` runs the steps and prints next steps: `preflight`, `baseline`, `change`, `verify`, `flag status|on|off`, and `reset`. The first four need only `gh` and `git`. `flag` and `reset --delete-flag` call the LaunchDarkly REST API with your access token. The script never approves a flag.

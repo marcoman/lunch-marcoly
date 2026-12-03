@@ -1,0 +1,179 @@
+/* 801 hello app: hand-written styles. No framework, no build step.
+
+   Themes: the light values are the default. The dark values appear twice on purpose:
+   once for readers whose OS prefers dark (unless they chose Light), and once for
+   readers who chose Dark with the header toggle. CSS cannot share one block here. */
+
+:root {
+  color-scheme: light;
+  --ink: #1d2433;
+  --muted: #5b6478;
+  --line: #dfe3ec;
+  --paper: #f5f6fa;
+  --card: #ffffff;
+  --accent: #405bff;
+  --accent-ink: #ffffff;
+  --header: #171c2b;
+  --header-ink: #ffffff;
+  --header-muted: #c9d1ea;
+  --code-bg: #f0f2f8;
+  --add-bg: #dff3e4;
+  --del-bg: #fbe3e3;
+  --radius: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ink: #e6e9f5;
+    --muted: #9aa3bd;
+    --line: #2b3248;
+    --paper: #0e1220;
+    --card: #161b2c;
+    --accent: #8798ff;
+    --accent-ink: #0e1220;
+    --header: #0a0d18;
+    --header-muted: #aab3d1;
+    --code-bg: #0b0f1a;
+    --add-bg: #11301f;
+    --del-bg: #3a1820;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e6e9f5;
+  --muted: #9aa3bd;
+  --line: #2b3248;
+  --paper: #0e1220;
+  --card: #161b2c;
+  --accent: #8798ff;
+  --accent-ink: #0e1220;
+  --header: #0a0d18;
+  --header-muted: #aab3d1;
+  --code-bg: #0b0f1a;
+  --add-bg: #11301f;
+  --del-bg: #3a1820;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* Header bar: the lab name on the left, navigation after it, theme toggle at the right. */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.9rem 1.5rem;
+  background: var(--header);
+  color: var(--header-ink);
+}
+.top .brand { font-weight: 600; letter-spacing: 0.01em; }
+.top nav a { color: var(--header-muted); text-decoration: none; margin-right: 1rem; }
+.top nav a:hover { color: var(--header-ink); }
+.top .theme { margin-left: auto; display: flex; gap: 0.25rem; }
+.top .theme button {
+  background: transparent;
+  color: var(--header-muted);
+  border: 1px solid #3a4160;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.8rem;
+}
+.top .theme button[aria-pressed="true"] { background: #2b3350; color: var(--header-ink); }
+
+/* Two columns: the page, then the drawer. Stacks on narrow screens. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+  gap: 1.5rem;
+  max-width: 68rem;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+@media (max-width: 52rem) {
+  .layout { grid-template-columns: 1fr; }
+}
+
+main, .drawer {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+main { padding: 2rem; }
+h1 { margin-top: 0; font-size: 1.6rem; }
+
+/* Forms */
+form label { display: block; margin: 0.6rem 0; }
+input:not([type="radio"]):not([type="checkbox"]) {
+  display: block;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  width: 100%;
+  max-width: 20rem;
+}
+input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 1rem 0; padding: 0.75rem 1rem; }
+legend { padding: 0 0.4rem; color: var(--muted); }
+button {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 0;
+  border-radius: 8px;
+  padding: 0.55rem 1.1rem;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover { filter: brightness(1.08); }
+
+/* Drawer: underline tabs above one panel at a time. */
+.drawer { align-self: start; padding: 1rem 1.25rem 1.25rem; }
+.tabs { display: flex; gap: 1rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.tabs button {
+  background: none;
+  color: var(--muted);
+  padding: 0.5rem 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.drawer p { margin: 0 0 0.75rem; font-size: 0.95rem; }
+.drawer ol { margin: 0 0 0.75rem; padding-left: 1.25rem; }
+.drawer li { margin-bottom: 0.6rem; font-size: 0.95rem; }
+.drawer a { color: var(--accent); }
+.drawer code { font-size: 0.85em; }
+
+/* Code tab: one block per commit, each a short diff. */
+.delta h3 { margin: 1rem 0 0.15rem; font-size: 0.95rem; }
+.delta .meta { margin: 0 0 0.4rem; color: var(--muted); font-size: 0.8rem; }
+.badge {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.72rem;
+}
+.diff {
+  margin: 0;
+  background: var(--code-bg);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 24rem;
+  font: 0.76rem/1.45 ui-monospace, Menlo, Consolas, monospace;
+}
+.diff .line { display: block; min-height: 1.45em; padding: 0 0.7rem; white-space: pre; }
+.diff .add { background: var(--add-bg); }
+.diff .del { background: var(--del-bg); }
+.diff .hunk { color: var(--muted); }

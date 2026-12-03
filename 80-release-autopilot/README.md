@@ -29,7 +29,7 @@ This series uses five-digit ports, an exception to the four-digit pattern elsewh
 | 18000 | monitor |
 | 18010 / 18011 / 18013 / 18014 | the 801 baseline app, in Python / Node / Java / .NET |
 
-802–807 run the 801 baseline app, so they have no ports of their own. 801 still runs on `:8801` until it is moved to `:18010`.
+802–807 run the 801 baseline app, so they have no ports of their own. 801 runs on `:18010`.
 
 ## One virtual environment for the series
 

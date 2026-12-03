@@ -32,6 +32,12 @@ a check) next to the effect (a flag, a toggle, a release).
 - Rail events: PR opened, the three `LaunchDarkly /` checks, the proposal
   outcome, `approve flag`, the LaunchDarkly[bot] commit, merge, flag created,
   flag on or off. Sources: PR, check runs, comments, the flag, and the audit log.
+- A Changes panel: the PR's own commits, your change and LaunchDarkly's flag
+  commit, as short diffs read from GitHub. It works before the merge, which is
+  when the flag commit lands. The app's Code tab shows the same changes after
+  the merge, from git history.
+- Theme: use the same Auto / Light / Dark choice as the app. `localStorage` is
+  per port, so pass the choice to the framed app instead of relying on it.
 - Split screen: one page, with the 801 baseline app (`:18010`) in an iframe on
   the left and the rail on the right. Two windows also work.
 - Grows with the series. Version 1 covers 801. Each later example adds a panel:

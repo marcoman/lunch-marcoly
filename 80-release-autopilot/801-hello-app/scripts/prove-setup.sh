@@ -98,10 +98,13 @@ cmd_baseline() {
   mkdir -p "$(dirname "$GUIDANCE_DEST")"
   cp "$GUIDANCE_SRC" "$GUIDANCE_DEST"
   git add "$DEST" "$GUIDANCE_DEST"
+  # app/deltas.py finds this commit by its exact subject. Everything after it shows in the
+  # app's Code tab. If you change the subject, change BASELINE_SUBJECT in deltas.py too.
   git commit -m "801-hello-app: login, hello, and logout baseline"
   git push origin "HEAD:${default_branch}"
   echo "ok: baseline pushed to ${default_branch}."
-  echo "Try the app (optional): python3 ${DEST}/server.py, then open http://127.0.0.1:8801 and log in as demo / demo"
+  echo "Try the app (optional): python3 ${DEST}/server.py, then open http://127.0.0.1:18010 and log in as demo / demo"
+  echo "Check the baseline (optional, no network): cd ${DEST} && python3 -m unittest test_server"
   echo "Next: prove-setup.sh change"
 }
 
@@ -207,7 +210,8 @@ cmd_verify() {
   echo "Next steps, after the check completes:"
   echo "  1. Approve (if you want the flag): comment @launchdarkly approve flag on the PR."
   echo "     LaunchDarkly creates the settings-page flag (off) and pushes one commit that gates the page."
-  echo "  2. Merge the PR on GitHub."
+  echo "  2. Merge the PR on GitHub with a merge commit, not squash. That keeps your commit and LaunchDarkly's"
+  echo "     apart, so the app's Code tab shows two changes."
   echo "  3. In your clone: git switch main && git pull   (this brings in the gated code)"
   echo "  4. Install the SDK into the shared 80-series venv:"
   echo "       python3 -m venv ${VENV} && ${VENV}/bin/pip install -r ${DEST}/requirements.txt"
