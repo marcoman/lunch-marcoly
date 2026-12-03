@@ -231,6 +231,24 @@ Before the gate exists, the baseline doesn't use the SDK. The `SDK: not installe
 
 The SDK's own messages, from the standard `ldclient` logger, show up in the same output. Docs: [SDK logging](https://launchdarkly.com/docs/sdk/features/logging) · [Flag change listeners](https://launchdarkly.com/docs/sdk/features/flag-changes) · [Monitoring SDK status](https://launchdarkly.com/docs/sdk/features/monitoring) · [Evaluation reasons](https://launchdarkly.com/docs/sdk/features/evaluation-reasons)
 
+### What the header and footer tell you
+
+The header names the app the way the 10 and 20 series do: `801-hello-app[python]`.
+
+The footer says which version of the code this server is running:
+
+```text
+Running main @ 3f2a1c9 Merge pull request #5 from you/801-settings-page, started 13:46.
+```
+
+Python loads the code once, when the server starts. A `git pull` or `git switch` changes the files on disk, but the running app stays as it was. The footer shows the branch and commit the server started from, and it reads the checkout again on each page load. If they differ, a second line appears:
+
+```text
+The checkout is now at main @ 3f2a1c9 Merge pull request #5 ... Restart the app to run it.
+```
+
+The short hash is the same one the [monitor's](../monitor/) timeline shows for each commit, so you can match what is running to what happened on GitHub. `(local edits)` after a commit means tracked files have changes that are not committed. The footer reads git with three read-only commands (`log`, `rev-parse`, `status`) and does nothing if the folder is not a git checkout. Restarting also clears the login, because sessions live in memory, so you log in again after every restart.
+
 ### If the Settings link doesn't appear
 
 Read the log lines above first. If they don't explain it, check these in order, from your private repo clone:
@@ -309,7 +327,7 @@ cd 801-hello-app
 python3 -m unittest test_server
 ```
 
-You should see `Ran 22 tests` and `OK`. The test starts the app on a free port, checks the pages, the static files, the theme script, and the Code tab's data, then stops. The Code tab tests build throwaway git repos in a temp folder, so they need `git`. Without git, they skip.
+You should see `Ran 30 tests` and `OK`. The test starts the app on a free port, checks the pages, the static files, the theme script, and the Code tab's data, then stops. The Code tab tests build throwaway git repos in a temp folder, so they need `git`. Without git, they skip.
 
 Four more tests run the debug logging against the real SDK and a fake LaunchDarkly stream on localhost. They check the startup lines, a flag change, a missing flag, and a rejected key. Without the SDK in that Python, they skip, and you see `OK (skipped=4)`. Nothing reaches the real LaunchDarkly.
 
@@ -338,7 +356,7 @@ Open http://127.0.0.1:18010 and log in as `demo` / `demo`. When you're done, pre
 
 ## Files
 
-- `app/` is the web app that gets copied into your repo as `801-hello-app/`. It holds `server.py` (the app), `deltas.py` (reads git for the Code tab), `ld_debug.py` (logs what the LaunchDarkly SDK and the flag do), `static/` (the stylesheet, the theme toggle, and the drawer), and `test_server.py` (the smoke test).
+- `app/` is the web app that gets copied into your repo as `801-hello-app/`. It holds `server.py` (the app), `deltas.py` (reads git for the Code tab), `ld_debug.py` (logs what the LaunchDarkly SDK and the flag do), `gitinfo.py` (the footer: which commit is running), `static/` (the stylesheet, the theme toggle, and the drawer), and `test_server.py` (the smoke test).
 - `patches/settings-page.patch` adds the Settings page and `requirements.txt` on the branch.
 - `guidance/801-hello-app.md` is copied into your repo as `.launchdarkly/801-hello-app.md`. It is the repository guidance that names `LD_SDK_KEY`.
 - `images/` holds the screenshots in the steps above: the merge button, the approve comment, LaunchDarkly's flag comment, the flag in the LaunchDarkly UI, and the merged PR.

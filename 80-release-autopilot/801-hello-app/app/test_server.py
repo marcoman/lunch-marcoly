@@ -28,6 +28,7 @@ from pathlib import Path
 from unittest import mock
 
 import deltas
+import gitinfo
 import ld_debug
 import server
 
@@ -74,6 +75,15 @@ class SmokeTest(unittest.TestCase):
         self.assertIn(b'href="/static/app.css"', data)
         self.assertIn(b'src="/static/theme.js"', data)
         self.assertIn(b'id="drawer"', data)
+
+    def test_header_names_the_app_like_the_10_and_20_series(self):
+        _, data = self.request("GET", "/login")
+        self.assertIn(b'<span class="app-banner">801-hello-app[python]</span>', data)
+
+    def test_every_page_has_a_version_footer(self):
+        for path in ("/login", "/nope"):
+            _, data = self.request("GET", path)
+            self.assertIn(b'<footer class="version">', data, path)
 
     def test_wrong_password_is_rejected(self):
         response, _ = self.request(
@@ -200,6 +210,75 @@ class CodeDeltasTest(unittest.TestCase):
         self.commit("a\nb\n", "Add a settings page")
         self.commit("a\n", deltas.BASELINE_SUBJECT)
         self.assertEqual(deltas.code_deltas(self.app)["deltas"], [])
+
+
+@unittest.skipUnless(shutil.which("git"), "git is not installed")
+class GitInfoTest(unittest.TestCase):
+    """The footer: which commit is running, and when the checkout has moved on."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.app = self.root / "801-hello-app"
+        self.app.mkdir()
+        self.git("init", "-q", "-b", "main")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        subprocess.run(
+            ["git", "-c", "commit.gpgsign=false", "-c", "user.name=Test", "-c", "user.email=t@example.com", *args],
+            cwd=self.root, check=True, capture_output=True,
+        )
+
+    def commit(self, text, subject):
+        (self.app / "server.py").write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", subject)
+
+    def test_not_a_git_checkout(self):
+        with tempfile.TemporaryDirectory() as plain:
+            self.assertIsNone(gitinfo.read(Path(plain)))
+            self.assertIn("not running from a git checkout", gitinfo.footer(None, None, 0))
+
+    def test_reads_branch_hash_subject_and_cleanliness(self):
+        self.commit("a\n", "Add a settings page")
+        info = gitinfo.read(self.app)
+        self.assertEqual((info["branch"], info["subject"], info["dirty"]), ("main", "Add a settings page", False))
+        self.assertRegex(info["hash"], r"^[0-9a-f]{7,}$")
+        (self.app / "server.py").write_text("a\nb\n")
+        self.assertTrue(gitinfo.read(self.app)["dirty"])
+
+    def test_untracked_files_are_not_local_edits(self):
+        """The Settings page writes data/settings.json. That is not a change to the code."""
+        self.commit("a\n", "base")
+        (self.app / "settings.json").write_text("{}")
+        self.assertFalse(gitinfo.read(self.app)["dirty"])
+
+    def test_footer_matches_while_nothing_moves(self):
+        self.commit("a\n", "base")
+        info = gitinfo.read(self.app)
+        html = gitinfo.footer(info, gitinfo.read(self.app), 0)
+        self.assertIn(info["hash"], html)
+        self.assertNotIn("Restart", html)
+
+    def test_footer_says_restart_after_a_new_commit_or_a_branch_switch(self):
+        self.commit("a\n", "base")
+        running = gitinfo.read(self.app)
+        self.git("switch", "-q", "-c", "801-settings-page")
+        self.commit("a\nb\n", "Add a settings page")
+        html = gitinfo.footer(running, gitinfo.read(self.app), 0)
+        self.assertIn("Restart the app to run it", html)
+        self.assertIn("801-settings-page", html)
+        self.assertIn(running["hash"], html)
+
+    def test_a_hostile_commit_subject_is_escaped_and_long_ones_are_cut(self):
+        self.commit("a\n", '<script>alert(1)</script> ' + "x" * 200)
+        html = gitinfo.footer(gitinfo.read(self.app), None, 0)
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertIn("…", html)
 
 
 HAVE_SDK = importlib.util.find_spec("ldclient") is not None

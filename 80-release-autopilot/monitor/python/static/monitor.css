@@ -1,7 +1,6 @@
 /* Monitor styles. They sit on top of app.css, which the 801 app shares, so the palette, the
    header, the underline tabs, and the diff blocks come from there. */
 
-.top .subtitle { color: var(--header-muted); font-size: 0.9rem; }
 
 /* The app on the left, the drawer on the right. The page uses the full width. */
 .layout {

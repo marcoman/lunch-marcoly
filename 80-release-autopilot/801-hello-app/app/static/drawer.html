@@ -9,6 +9,7 @@
   <p><strong>The idea:</strong> a private repo is ready for Release Autopilot when a pull request in it gets a LaunchDarkly check and a plan. You do not need a flag to prove that. The plan, and your decision on it, is the point.</p>
   <p><strong>This app is the target.</strong> It is a small login-and-hello app that you copy into your own repo. The change is a Settings page that saves choices to a file. A new screen that writes data is the kind of change Release Autopilot may recommend flagging.</p>
   <p><strong>What you will see:</strong> a LaunchDarkly check on the pull request, a comment with the plan, a flag that starts off, and a commit from LaunchDarkly that gates the page. Turn the flag on and the Settings link appears.</p>
+  <p><strong>The footer</strong> names the branch and commit this server started from. After a <code>git pull</code> or a branch switch it tells you to restart, because Python loads the code once. The same short hash appears in the monitor's timeline.</p>
   <p><a href="https://launchdarkly.com/docs/home/release-autopilot">Release Autopilot docs</a></p>
 </section>
 

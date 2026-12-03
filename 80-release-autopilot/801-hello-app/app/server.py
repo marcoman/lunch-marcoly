@@ -17,17 +17,24 @@ from __future__ import annotations
 
 import json
 import secrets
+import time
 from html import escape
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
 
+import gitinfo
 import ld_debug
 from deltas import code_deltas
 
 PORT = 18010
+APP_NAME = "801-hello-app[python]"  # shown in the header, the same way the 10 and 20 series name their apps
 HERE = Path(__file__).resolve().parent
+# The commit this process started from. Python loads the code once, so this is the version
+# that is running, even after you pull. The footer compares it with the checkout as it is now.
+RUNNING_VERSION = gitinfo.read(HERE)
+STARTED_AT = time.time()
 STATIC_DIR = HERE / "static"
 STATIC_FILES = {"app.css", "theme.js", "drawer.js", "drawer.html"}  # served at /static/<name>
 CONTENT_TYPES = {
@@ -53,9 +60,12 @@ def page(title: str, body: str, user: str | None = None) -> bytes:
         # theme.js is not deferred: it sets the saved theme before the first paint.
         '<script src="/static/theme.js"></script>'
         '<script src="/static/drawer.js" defer></script>'
-        f'<header class="top"><span class="brand">LaunchDarkly · lab</span>{nav}</header>'
+        f'<header class="top"><span class="brand">LaunchDarkly · lab</span>'
+        f'<span class="app-banner">{escape(APP_NAME)}</span>{nav}</header>'
         f'<div class="layout"><main>{body}</main>'
         '<aside class="drawer" id="drawer" aria-label="About this app"></aside></div>'
+        # Which commit is running, and whether the checkout has moved on since. See gitinfo.py.
+        + gitinfo.footer(RUNNING_VERSION, gitinfo.read(HERE), STARTED_AT)
     )
     return html.encode()
 

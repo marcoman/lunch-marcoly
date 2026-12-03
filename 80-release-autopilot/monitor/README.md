@@ -14,7 +14,7 @@ Release Autopilot works in GitHub and LaunchDarkly, away from your app. You comm
 
 ## What you see
 
-The page has the lab header, the 801 app on the left, and a drawer on the right with four tabs.
+The page has the lab header with the app's name (`release-autopilot-monitor[python]`, written like the 10 and 20 series), the 801 app on the left, and a drawer on the right with four tabs.
 
 | Tab | What it shows |
 |---|---|
@@ -77,13 +77,13 @@ Add `?app=off` to the address to hide the frame and use the monitor beside a sep
 | LaunchDarkly | The flag in your environment, and its audit log since the pull request opened | REST: [get feature flag](https://launchdarkly.com/docs/api/feature-flags/get-feature-flag) and [audit log entries](https://launchdarkly.com/docs/api/audit-log/get-audit-log-entries) |
 | The app | Whether anything answers at its address | One request each time it refreshes |
 
-There are no webhooks, because the monitor runs locally. It asks for news every few seconds, only while a page is open, and every open page shares one read. One refresh makes about five GitHub calls. At the default of 10 seconds, that is about 30 a minute, well under GitHub's limit of 5,000 an hour for a signed-in user.
+There are no webhooks, because the monitor runs locally. It asks for news every few seconds, only while a page is open, and every open page shares one read. One refresh makes about six GitHub calls. At the default of 10 seconds, that is about 36 a minute, well under GitHub's limit of 5,000 an hour for a signed-in user.
 
 The flag key comes from the code, so the monitor follows the flag that the app uses. Before the code has a gate, the plan's "Feature flag recommended" line names it. A check counts as a LaunchDarkly check when its name contains `LaunchDarkly`, the same rule as `prove-setup.sh verify`.
 
 ## What it does not do
 
-- It follows one pull request, the newest from the branch. A reset leaves old closed pull requests from the same branch name, and it ignores them.
+- It follows one pull request, the newest from the branch that was opened after the latest baseline commit on your default branch (the commit `prove-setup.sh baseline` makes). A reset leaves the pull requests from earlier runs on GitHub under the same branch name, and the monitor skips them, so a fresh run starts with "no pull request yet". A pull request you close during a run still shows, as closed. If your repo has no baseline commit, nothing is skipped.
 - It does not change anything. There is no approve, merge, or toggle control.
 - It reads three kinds of Release Autopilot comment: the plan ("Feature flag recommended"), "Flag created", and "suggests no changes". Any other wording shows as "LaunchDarkly commented".
 - It does not show the app's debug log. That prints in the terminal where the app runs.
@@ -113,7 +113,7 @@ cd monitor/python
 python3 -m unittest test_monitor
 ```
 
-You should see `Ran 33 tests` and `OK`. GitHub and LaunchDarkly are replaced by fakes that return the same shapes the real ones do, so the tests need no token, no repo, and no network. They cover the timeline logic for each phase of a run, the readers, the server (the file allowlist, read-only methods, and that the token never appears in the state), and the poll interval.
+You should see `Ran 37 tests` and `OK`. GitHub and LaunchDarkly are replaced by fakes that return the same shapes the real ones do, so the tests need no token, no repo, and no network. They cover the timeline logic for each phase of a run, the readers, the server (the file allowlist, read-only methods, and that the token never appears in the state), and the poll interval.
 
 ## Files
 

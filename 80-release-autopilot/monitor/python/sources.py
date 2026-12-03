@@ -21,6 +21,9 @@ import urllib.parse
 import urllib.request
 
 APP_DIR = "801-hello-app"  # the folder the baseline step creates in your repo
+# The subject of the commit `prove-setup.sh baseline` makes. The script and the app's deltas.py
+# use the same text, and a test here checks the script. Change all of them together.
+BASELINE_SUBJECT = "801-hello-app: login, hello, and logout baseline"
 
 
 class SourceError(Exception):
@@ -60,13 +63,31 @@ class GitHub:
     def api(self, path: str):
         return json.loads(self._runner(["api", path]) or "null")
 
-    def snapshot(self) -> dict:
-        """Everything about the newest pull request from the branch, or pr=None if none exists.
+    def baseline_time(self):
+        """When the newest baseline commit landed on the default branch, or None if there is none.
 
-        A reset leaves old closed PRs from the same branch name, so the highest number wins.
+        `prove-setup.sh reset` and `baseline` start a run over, but the branch name is reused, so
+        pull requests from earlier runs are still on GitHub. This time marks where this run begins.
+        """
+        recent = self.api(f"repos/{self.repo}/commits?per_page=100") or []
+        for item in recent:  # newest first
+            if item["commit"]["message"].split("\n")[0] == BASELINE_SUBJECT:
+                return item["commit"]["committer"]["date"]
+        return None
+
+    def snapshot(self) -> dict:
+        """Everything about the pull request for this run, or pr=None if none exists yet.
+
+        Only pull requests opened after the newest baseline commit count, so a reset hides the
+        merged and closed ones from earlier runs. Of those, the highest number wins. A pull
+        request you closed during this run still shows, as closed.
         """
         owner = self.repo.split("/")[0]
-        found = self.api(f"repos/{self.repo}/pulls?head={owner}:{self.branch}&state=all&per_page=5")
+        found = self.api(f"repos/{self.repo}/pulls?head={owner}:{self.branch}&state=all&per_page=5") or []
+        if found:
+            began = self.baseline_time()
+            if began:  # ISO 8601 times in UTC compare correctly as text
+                found = [item for item in found if item["created_at"] >= began]
         if not found:
             return {"pr": None, "commits": [], "check_runs": {}, "comments": []}
         pr = max(found, key=lambda item: item["number"])

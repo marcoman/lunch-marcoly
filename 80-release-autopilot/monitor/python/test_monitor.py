@@ -17,6 +17,7 @@ import threading
 import unittest
 import urllib.error
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import server
 import sources
@@ -167,11 +168,68 @@ class FakeGh:
         raise sources.SourceError(f"gh: Not Found ({path})")
 
 
+def baseline_commit(date):
+    return {"commit": {"message": sources.BASELINE_SUBJECT + "\n", "committer": {"date": date}}}
+
+
+def main_commit(subject, date):
+    return {"commit": {"message": subject, "committer": {"date": date}}}
+
+
 class SourcesTest(unittest.TestCase):
+    def test_the_baseline_subject_matches_the_script_that_makes_it(self):
+        script = Path(__file__).resolve().parents[2] / "801-hello-app" / "scripts" / "prove-setup.sh"
+        self.assertIn(f'git commit -m "{sources.BASELINE_SUBJECT}"', script.read_text())
+
+    def test_pull_requests_from_before_the_latest_baseline_are_ignored(self):
+        """After a reset, the old merged PRs share the branch name. They are not this run."""
+        old = pr(number=4, created_at="2026-12-03T16:01:02Z", merged_at="2026-12-03T16:08:43Z", state="closed")
+        gh = FakeGh(
+            {
+                "repos/me/repo/pulls?head=": [old, pr(number=3, created_at="2026-12-03T14:40:28Z")],
+                "repos/me/repo/commits?per_page": [
+                    main_commit("801-hello-app: login", "2026-12-03T18:10:00Z"),  # not the baseline
+                    baseline_commit("2026-12-03T18:05:00Z"),
+                    main_commit("Merge pull request #4", "2026-12-03T16:08:43Z"),
+                ],
+            }
+        )
+        data = sources.GitHub("me/repo", "801-settings-page", gh).snapshot()
+        self.assertIsNone(data["pr"])
+        self.assertEqual(data["commits"], [])
+
+    def test_a_pull_request_opened_after_the_baseline_wins_even_if_you_closed_it(self):
+        old = pr(number=4, created_at="2026-12-03T16:01:02Z", merged_at="2026-12-03T16:08:43Z", state="closed")
+        new = pr(number=5, created_at="2026-12-03T18:20:00Z", state="closed", closed_at="2026-12-03T18:22:00Z")
+        gh = FakeGh(
+            {
+                "repos/me/repo/pulls?head=": [old, new],
+                "repos/me/repo/commits?per_page": [baseline_commit("2026-12-03T18:05:00Z")],
+                "repos/me/repo/pulls/5/commits": [],
+                "repos/me/repo/issues/5/comments": [],
+            }
+        )
+        data = sources.GitHub("me/repo", "801-settings-page", gh).snapshot()
+        self.assertEqual(data["pr"]["number"], 5)
+        self.assertEqual(data["pr"]["state"], "closed")
+
+    def test_with_no_baseline_commit_nothing_is_hidden(self):
+        """A repo that was not set up with the baseline step still gets its newest PR."""
+        gh = FakeGh(
+            {
+                "repos/me/repo/pulls?head=": [pr(number=2)],
+                "repos/me/repo/commits?per_page": [main_commit("Initial commit", "2026-12-01T00:00:00Z")],
+                "repos/me/repo/pulls/2/commits": [],
+                "repos/me/repo/issues/2/comments": [],
+            }
+        )
+        self.assertEqual(sources.GitHub("me/repo", "b", gh).snapshot()["pr"]["number"], 2)
+
     def test_snapshot_uses_the_newest_pull_request_from_the_branch(self):
         gh = FakeGh(
             {
                 "repos/me/repo/pulls?head=me:801-settings-page": [pr(number=2), pr(number=4), pr(number=3)],
+                "repos/me/repo/commits?per_page": [baseline_commit("2026-12-01T00:00:00Z")],
                 "repos/me/repo/pulls/4/commits": [commit("aaa", "Marco", "x", "2026-12-03T16:01:00Z")],
                 "repos/me/repo/commits/aaa/check-runs": {"check_runs": [run("LaunchDarkly / Analysis", "completed", "success")]},
                 "repos/me/repo/issues/4/comments": [PLAN],
