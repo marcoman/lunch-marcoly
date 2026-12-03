@@ -7,7 +7,7 @@
 #   prove-setup.sh change      branch, apply the settings-page patch, push, and open a non-draft PR
 #   prove-setup.sh verify      read the LaunchDarkly check and bot comment on that PR
 #   prove-setup.sh flag status|on|off
-#                              read or change the settings-page flag in one environment (REST API)
+#                              read or change the flag that the app's code uses (REST API)
 #   prove-setup.sh reset [--yes] [--delete-flag]
 #                              put your repo back to the state before baseline, so you can start over
 #
@@ -16,6 +16,7 @@
 #   LD_ENVIRONMENT_KEY  environment for flag on/off/status. Default: test. Use the same environment as LD_SDK_KEY
 #   LD_ACCESS_TOKEN     API access token for flag and reset --delete-flag. Falls back to LD_API_ACCESS_TOKEN
 #   LD_SDK_KEY          server-side SDK key. Read by the app you run, not by this script
+#   NO_COLOR            set it to any value to turn off bold and color in the output
 #
 # Release Autopilot runs only in private repos, and it reads a PR when the PR
 # opens, reopens, or is marked ready. A push to an open PR does not start a new run.
@@ -33,7 +34,9 @@ PATCH="${HERE}/patches/settings-page.patch"
 DEST="801-hello-app"
 BRANCH="801-settings-page"
 PR_TITLE="Add a settings page"
-FLAG_KEY="settings-page"
+# The flag key is not fixed. resolve_flag_key reads it from the app's code, which is the
+# key the approved plan named.
+FLAG_KEY=""
 
 # Repository guidance for Release Autopilot. It goes in a .launchdarkly directory at your
 # repo root and tells Release Autopilot to read the SDK key from LD_SDK_KEY.
@@ -43,9 +46,37 @@ GUIDANCE_DEST=".launchdarkly/801-hello-app.md"
 # One virtual environment shared by every example in the 80 series, at the 80 folder root.
 VENV="$(cd "${HERE}/.." && pwd)/.venv"
 
+# Terminal emphasis. Bold and color codes appear only when the output goes to a terminal,
+# and NO_COLOR turns them off (https://no-color.org). Piped output stays plain text.
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+  B=$'\033[1m'; Y=$'\033[1;33m'; G=$'\033[1;32m'; N=$'\033[0m'
+else
+  B=""; Y=""; G=""; N=""
+fi
+# field LABEL TEXT: a bold, padded label, then the text. The GitHub status lines use it.
+field() { printf '%s%-11s%s %s\n' "$B" "$1" "$N" "$2"; }
+# hl TEXT: a phrase the reader must type or paste, in bold yellow.
+hl() { printf '%s%s%s' "$Y" "$1" "$N"; }
+
 die() { echo "error: $*" >&2; exit 1; }
 
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required"; }
+
+# The flag key is whatever the approved plan named, and the app's code uses it. Read it from
+# the variation() call in 801-hello-app/server.py in your repo, so the toggle matches the code
+# that runs. Run this from your private repo clone.
+resolve_flag_key() {
+  need python3
+  local file="${DEST}/server.py" keys count
+  [[ -f "$file" ]] || die "no ${file} here. Run this from your private repo clone, on a branch or commit that has the gate"
+  keys="$(python3 "${HERE}/scripts/flag_key.py" "$file")" || die "could not read ${file}"
+  count="$(printf '%s' "$keys" | grep -c . || true)"
+  case "$count" in
+    0) die "no variation() call in ${file}, so there is no flag key to use. Has the gate been merged and pulled?" ;;
+    1) FLAG_KEY="$keys" ;;
+    *) die "more than one flag key in ${file}: $(printf '%s' "$keys" | tr '\n' ' '). This script handles one flag" ;;
+  esac
+}
 
 # LaunchDarkly: the Automations page for your project. Set LD_PROJECT_KEY yourself;
 # the key is never hardcoded here, so this file can stay public.
@@ -131,13 +162,13 @@ cmd_change() {
     --body "801-hello-app proof PR. Adds a settings page that saves choices to a file. Release Autopilot should analyze this change when the PR opens.")"
   echo "ok: opened ${url}"
   echo
-  echo "What happens next:"
+  echo "${B}What happens next:${N}"
   echo "  0. This PR also adds requirements.txt, which lists the LaunchDarkly SDK. You install it later, after the flag exists."
   echo "  1. GitHub tells the LaunchDarkly GitHub App that a PR opened."
   echo "  2. The app adds a LaunchDarkly check to the PR. It starts as in_progress."
   echo "  3. Release Autopilot reads your diff, then posts a comment with its plan."
   echo "  4. The check moves to completed/success. The whole run can take up to about 10 minutes."
-  echo "Run: prove-setup.sh verify   (repeat it until the check completes)"
+  echo "${B}Run:${N} prove-setup.sh verify   (repeat it until the check completes)"
 }
 
 cmd_verify() {
@@ -148,7 +179,7 @@ cmd_verify() {
   number="$(echo "$pr" | cut -f1)"
   sha="$(echo "$pr" | cut -f4)"
   name_with_owner="$(repo_info | cut -f1)"
-  echo "PR: $(echo "$pr" | cut -f2)  (draft: $(echo "$pr" | cut -f3))"
+  field "PR:" "$(echo "$pr" | cut -f2)  (draft: $(echo "$pr" | cut -f3))"
 
   # GitHub check runs report two fields: status (queued, in_progress, completed)
   # and, once completed, conclusion (success, neutral, failure, ...).
@@ -158,29 +189,29 @@ cmd_verify() {
 
   local analysis_done="no"
   if [[ -z "$checks" ]]; then
-    echo "No LaunchDarkly check yet."
-    echo "  meaning: GitHub has not heard from the LaunchDarkly app. This can take a minute or two."
+    field "check:" "none yet"
+    field "meaning:" "GitHub has not heard from the LaunchDarkly app. This can take a minute or two."
     echo "  next: wait, then run verify again. If it stays empty for 10 minutes, see the README table."
   else
     local cname cstatus cconclusion ctitle
     while IFS=$'\t' read -r cname cstatus cconclusion ctitle; do
-      echo "check:      ${cname}"
-      echo "status:     ${cstatus}"
-      echo "conclusion: ${cconclusion}"
-      echo "title:      ${ctitle}"
+      field "check:" "$cname"
+      field "status:" "$cstatus"
+      field "conclusion:" "$cconclusion"
+      field "title:" "$ctitle"
       case "$cstatus" in
         queued|in_progress)
-          echo "meaning:    LaunchDarkly is analyzing the PR. Normal for up to about 10 minutes. Run verify again." ;;
+          field "meaning:" "LaunchDarkly is analyzing the PR. Normal for up to about 10 minutes. Run verify again." ;;
         completed)
           case "$cconclusion" in
             success)
               analysis_done="yes"
-              echo "meaning:    the analysis finished. Your setup works. Read the comment below for the result." ;;
+              field "meaning:" "${G}the analysis finished. Your setup works. Read the comment below for the result.${N}" ;;
             *)
-              echo "meaning:    the check finished without success. Read the title above and the README table." ;;
+              field "meaning:" "the check finished without success. Read the title above and the README table." ;;
           esac ;;
         *)
-          echo "meaning:    unexpected status. Open the PR on GitHub and read the check details." ;;
+          field "meaning:" "unexpected status. Open the PR on GitHub and read the check details." ;;
       esac
       echo
     done <<< "$checks"
@@ -189,34 +220,34 @@ cmd_verify() {
   comments="$(gh api "repos/${name_with_owner}/issues/${number}/comments" \
     --jq '.[] | select(.body | test("LaunchDarkly")) | .body' | head -c 600 || true)"
   if [[ -n "$comments" ]]; then
-    echo "--- LaunchDarkly comment (first 600 chars) ---"
+    echo "${B}--- LaunchDarkly comment (first 600 chars) ---${N}"
     echo "$comments"
-    echo "----------------------------------------------"
+    echo "${B}----------------------------------------------${N}"
     if echo "$comments" | grep -qi "suggests no changes"; then
-      echo "meaning: Release Autopilot analyzed the change and chose not to recommend a flag."
+      field "meaning:" "Release Autopilot analyzed the change and chose not to recommend a flag."
       echo "  This is a valid result and proves setup. Release Autopilot favors no flag for small,"
       echo "  low-risk changes. To ask for one, comment on the PR with your reason, for example:"
-      echo "    @launchdarkly replan this change needs its own flag"
+      echo "    $(hl '@launchdarkly replan this change needs its own flag')"
     fi
   elif [[ "$analysis_done" == "yes" ]]; then
     echo "The check succeeded but no LaunchDarkly comment was found. Open the PR on GitHub and look for the plan."
   fi
 
   echo
-  echo "Proof is complete when the check shows completed/success."
-  echo "If the plan recommends a flag, creating it takes a human: comment @launchdarkly approve flag"
+  echo "${B}Proof is complete${N} when the check shows completed/success."
+  echo "If the plan recommends a flag, creating it takes a human: comment $(hl '@launchdarkly approve flag')"
   echo "Run that by hand; this script never approves."
   echo
-  echo "Next steps, after the check completes:"
-  echo "  1. Approve (if you want the flag): comment @launchdarkly approve flag on the PR."
-  echo "     LaunchDarkly creates the settings-page flag (off) and pushes one commit that gates the page."
-  echo "  2. Merge the PR on GitHub with a merge commit, not squash. That keeps your commit and LaunchDarkly's"
+  echo "${B}Next steps, after the check completes:${N}"
+  echo "  1. Approve (if you want the flag): comment $(hl '@launchdarkly approve flag') on the PR."
+  echo "     LaunchDarkly creates the flag named in the plan (off) and pushes one commit that gates the page."
+  echo "  2. Click Merge pull request on GitHub. Not Squash and merge. That keeps your commit and LaunchDarkly's"
   echo "     apart, so the app's Code tab shows two changes."
   echo "  3. In your clone: git switch main && git pull   (this brings in the gated code)"
-  echo "  4. Install the SDK into the shared 80-series venv:"
+  echo "  4. From your private repo clone, install the SDK into the shared 80-series venv (the venv lives in lunch-marcoly):"
   echo "       python3 -m venv ${VENV} && ${VENV}/bin/pip install -r ${DEST}/requirements.txt"
   echo "  5. Run the app:  ${VENV}/bin/python ${DEST}/server.py"
-  echo "  6. To see the page: export LD_SDK_KEY (server-side, test environment), then turn the flag on:"
+  echo "  6. To see the page: export LD_SDK_KEY (server-side, for the environment you will toggle), then turn the flag on:"
   echo "       prove-setup.sh flag on     (needs LD_ACCESS_TOKEN and LD_PROJECT_KEY; or use the LaunchDarkly UI)"
   echo "     Restart the app and log in again."
 }
@@ -251,7 +282,7 @@ ld_fail() {
   case "$LD_CODE" in
     401) die "LaunchDarkly rejected the token (401). Check LD_ACCESS_TOKEN" ;;
     403) die "the token is not allowed to do this (403). It needs writer access to the project" ;;
-    404) die "not found (404): flag ${FLAG_KEY}, project ${LD_PROJECT_KEY}, or environment ${LD_ENV}. If you have not approved the flag on the PR yet, it does not exist" ;;
+    404) die "not found (404): flag ${FLAG_KEY}, project ${LD_PROJECT_KEY}, or environment ${LD_ENV}. The key comes from ${DEST}/server.py. If the flag does not exist yet, approve it on the PR first" ;;
     *)   die "LaunchDarkly returned ${LD_CODE}: $(head -c 300 "$LD_OUT")" ;;
   esac
 }
@@ -276,11 +307,12 @@ cmd_flag() {
     status|on|off) ;;
     *) die "usage: prove-setup.sh flag status|on|off" ;;
   esac
+  resolve_flag_key
   ld_require_env
 
   # The flag and the SDK key must be in the same environment. LD_ENVIRONMENT_KEY is shared with
   # other labs, so a value left in your shell can point this at the wrong environment. Say which one.
-  echo "project: ${LD_PROJECT_KEY}   environment: ${LD_ENV}   flag: ${FLAG_KEY}"
+  echo "project: ${LD_PROJECT_KEY}   environment: ${LD_ENV}   flag: ${FLAG_KEY} (from ${DEST}/server.py)"
 
   if [[ "$action" != "status" ]]; then
     # LaunchDarkly: semantic patch turns a flag on or off in one environment.
@@ -324,16 +356,18 @@ cmd_reset() {
   info="$(repo_info)" || die "gh cannot see this repo. Check the origin remote and gh login"
   name_with_owner="$(echo "$info" | cut -f1)"
   default_branch="$(echo "$info" | cut -f3)"
-  if [[ "$delete_flag" == "yes" ]]; then ld_require_env; fi
+  # Read the flag key from the code before anything is removed. Run reset on the branch that has
+  # the gate, or on the default branch after the PR is merged.
+  if [[ "$delete_flag" == "yes" ]]; then resolve_flag_key; ld_require_env; fi
 
   echo "This resets ${name_with_owner} to the state before ${DEST}:"
   echo "  - close any open PR from ${BRANCH}, and delete that branch on GitHub and locally"
   echo "  - remove ${DEST}/ and ${GUIDANCE_DEST} from ${default_branch} in one new commit"
   echo "  - delete leftover local files in ${DEST}/ (saved settings, caches)"
   if [[ "$delete_flag" == "yes" ]]; then
-    echo "  - DELETE the flag ${FLAG_KEY} in LaunchDarkly project ${LD_PROJECT_KEY}. This cannot be undone"
+    echo "  - DELETE the flag ${FLAG_KEY} (from ${DEST}/server.py) in LaunchDarkly project ${LD_PROJECT_KEY}. This cannot be undone"
   else
-    echo "The flag ${FLAG_KEY} is not touched. Add --delete-flag to delete it, or remove it in the LaunchDarkly UI."
+    echo "The flag is not touched. Add --delete-flag to delete the flag the app's code uses, or remove it in the LaunchDarkly UI."
   fi
 
   if [[ "$yes" != "yes" ]]; then

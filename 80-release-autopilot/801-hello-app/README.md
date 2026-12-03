@@ -4,7 +4,9 @@ One idea: a private repo is ready for Release Autopilot when a pull request in i
 
 This is the first example in the 80 series. You copy a small Python web app into your own private repo, push it, then open a pull request that adds a Settings page. Release Autopilot reads that pull request and decides whether the page should sit behind a flag.
 
-The names carry the example number. The folder in your repo is `801-hello-app/`, the PR branch is `801-settings-page`, and the flag is `settings-page`. Match them on GitHub and in LaunchDarkly to this folder in `lunch-marcoly`.
+The names carry the example number. The folder in your repo is `801-hello-app/`, and the PR branch is `801-settings-page`. Match them on GitHub to this folder in `lunch-marcoly`.
+
+The flag key is not fixed by this README. Release Autopilot names it in the plan, and the gate it adds uses that key. In the lab's run the key was `enable-settings-page`. The script reads the key from `801-hello-app/server.py` in your repo, so `flag` and `reset --delete-flag` always act on the flag the code uses.
 
 Docs: [Setting up Release Autopilot](https://launchdarkly.com/docs/home/release-autopilot/setup) · [Release Autopilot FAQ](https://launchdarkly.com/docs/home/release-autopilot/faq)
 
@@ -52,6 +54,8 @@ The drawer's left edge is a splitter. Drag it to make the drawer wider or narrow
 ## Steps
 
 Run the script from inside a clone of your private repo. Set `LAB` to the path of this folder in your `lunch-marcoly` checkout. Use `export LAB=...` with no spaces around the `=`. Without the `=`, zsh runs `LAB` as a command and fails with `command not found: LAB`.
+
+In a terminal, the script bolds its labels (`PR:`, `check:`, `status:`) and highlights the commands you paste into GitHub, such as `@launchdarkly approve flag`. Set `NO_COLOR=1` to turn that off. Piped output stays plain text.
 
 ```bash
 git clone git@github.com:YOUR_OWNER/YOUR_REPO.git
@@ -108,7 +112,7 @@ If the plan recommends a flag, comment on the PR:
 
 LaunchDarkly then does three things:
 
-1. Creates the boolean flag **`settings-page`**. It starts **off**.
+1. Creates the boolean flag the plan names. It starts **off**. The gate in the commit uses that key, and `flag` reads it from `801-hello-app/server.py`.
 2. Pushes one commit to `801-settings-page` that gates the Settings link and both `/settings` handlers behind the flag. The commit is authored by LaunchDarkly and co-authored by you.
 3. Leaves a comment saying no release is configured. Auto-releasing is off, so nothing is released. Do not reply `@launchdarkly approve release` for this example.
 
@@ -118,7 +122,7 @@ Check the code in that commit. It should read the SDK key from `LD_SDK_KEY`, bec
 
 ## Merge and pick up the change
 
-1. Merge the PR on GitHub with **Create a merge commit**, not squash. The PR holds two commits: yours and LaunchDarkly's. A merge commit keeps them separate, so the Code tab shows two changes. A squash folds them into one, and the tab shows a single combined change. Both merge fine otherwise.
+1. Click **Merge pull request** on GitHub. Do not use **Squash and merge**. The PR holds two commits: yours and LaunchDarkly's. A merge commit keeps them separate, so the Code tab shows two changes. A squash folds them into one, and the tab shows a single combined change.
 2. In your clone, switch to `main` and pull. This brings in the merged code, including the gated page.
 
    ```bash
@@ -163,7 +167,7 @@ The Settings page appears when the app can reach LaunchDarkly and the flag is on
    bash "$LAB/scripts/prove-setup.sh" flag on
    ```
 
-   `flag status` only reads. `flag on` and `flag off` change the flag in the one environment the script prints on its first line.
+   `flag status` only reads. `flag on` and `flag off` change the flag in the one environment the script prints on its first line. Run both from your private repo clone, because the script reads the flag key from `801-hello-app/server.py` there. The first line of output shows that key, so check it matches the flag you see in LaunchDarkly.
 
 3. Restart the app and log in again. `VENV` is the variable from the install step. Set it again if you opened a new shell:
 
@@ -215,13 +219,15 @@ It lists what it will do, then asks you to type `yes`. It does the following:
 
 Run it from your private repo clone, with a clean working tree. It works from any branch, including the PR branch.
 
-**The flag.** By default `reset` doesn't touch LaunchDarkly. If you approved the flag, it still exists. Starting over with the same flag key is cleaner if you delete it:
+**The flag.** By default `reset` doesn't touch LaunchDarkly. If you approved the flag, it still exists. Starting over is cleaner if you delete it:
 
 ```bash
 bash "$LAB/scripts/prove-setup.sh" reset --delete-flag
 ```
 
-This **deletes** the `settings-page` flag in your project and cannot be undone. It needs `LD_PROJECT_KEY` and `LD_ACCESS_TOKEN`. Delete it only if it is the flag from this example. If `settings-page` still exists on a fresh run, Release Autopilot may reuse it or pick a different key, so the run no longer matches this README. Deleting it keeps the example repeatable.
+This **deletes** the flag that the app's code uses, and it cannot be undone. The script reads that key from `801-hello-app/server.py` before it removes anything, and it stops if the code has no key. Run it on the branch that has the gate, or on the default branch after the merge. If there is no gate in the code, it stops without changing anything.
+
+A leftover flag with a different name is not deleted, because the code no longer uses it. Remove it in the LaunchDarkly UI. Otherwise a fresh run may reuse it, and the run no longer matches this README.
 
 Add `--yes` to skip the prompt, for example in a script. Your venv stays where it is. To remove it, run `rm -rf "$LAB/../.venv"`.
 
@@ -268,4 +274,5 @@ Open http://127.0.0.1:18010 and log in as `demo` / `demo`. When you're done, pre
 - `app/` is the web app that gets copied into your repo as `801-hello-app/`. It holds `server.py` (the app), `deltas.py` (reads git for the Code tab), `static/` (the stylesheet, the theme toggle, and the drawer), and `test_server.py` (the smoke test).
 - `patches/settings-page.patch` adds the Settings page and `requirements.txt` on the branch.
 - `guidance/801-hello-app.md` is copied into your repo as `.launchdarkly/801-hello-app.md`. It is the repository guidance that names `LD_SDK_KEY`.
+- `scripts/flag_key.py` reads the flag key from the `variation()` call in your repo's `server.py`. The script uses it for `flag` and `reset --delete-flag`.
 - `scripts/prove-setup.sh` runs the steps and prints next steps: `preflight`, `baseline`, `change`, `verify`, `flag status|on|off`, and `reset`. The first four need only `gh` and `git`. `flag` and `reset --delete-flag` call the LaunchDarkly REST API with your access token. The script never approves a flag.
