@@ -94,10 +94,12 @@ diff as 802-greeting" for that reason.
 `prove-setup.sh reset` closes every `802-` PR and deletes those branches. Do
 not approve any of them. `classify.sh` has no approve command, on purpose.
 
-`verify` currently ends with the 801 "approve, merge, install the SDK" steps,
-including when the verdict is no flag. That wording is misleading here. Leave
-it until this example is finished, then make it say that those steps are how
-you would override a no-flag verdict, and that this lesson stops at the verdict.
+`verify` then says what the two GitHub replies mean. `@launchdarkly approve flag`
+creates the flag a plan recommended, and it is how 801 continues. A `not-suited`
+verdict recommended none, so there is nothing to approve, and `verify` does not
+print the 801 merge and install steps. To ask for a flag anyway, comment
+`@launchdarkly replan` with a reason. That starts a new analysis. It does not
+create a flag. This lesson stops at the verdict either way.
 
 ## What the comments looked like
 
@@ -133,8 +135,7 @@ boilerplate.
 ## Still to do
 
 1. **Monitor.** Read the outcome from the plan comment and show it on the Plan card. Follow pull requests by the `802-` branch prefix. Add a "this run" table. Poll only unfinished PRs. A verdict arriving pulses. Confidence and risk wait until we can see them in a comment or on the review page.
-2. **`verify` wording.** The 801 approve steps print after every verdict. Rewrite them once this example is done, so a no-flag result tells you the lesson stops here, and that approving would be an override.
-3. **A second run, only if we want one.** `@launchdarkly replan` on #11 would ask whether the low-overhead sentence can flip this diff. The first run did not.
+2. **A second run.** The same four diffs, after `reset` and `baseline`. A pure refactor should stay `not-suited`. The flagged greeting stays `suggested` while `time-of-day-greeting` does not exist. The two greeting diffs are the close calls, and a second analysis can differ. There is no risk dial to set. Posture is the tie-break, and only when Release Autopilot judges the change equally likely to need a flag or not.
 
 ## When implementing
 

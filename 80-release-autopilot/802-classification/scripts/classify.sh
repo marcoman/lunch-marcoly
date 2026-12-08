@@ -194,6 +194,10 @@ cmd_verify() {
   echo
   printf '%s%-9s%s %s\n' "$B" "outcome:" "$N" "$(plan_comment "$number" | outcome_of)"
   printf '%s%-9s%s %s\n' "$B" "expected:" "$N" "$EXPECT"
+  echo
+  echo "802 stops at this verdict. Do not approve."
+  echo "@launchdarkly approve flag creates the flag a plan recommended. That is how 801 continues, and this lesson does not."
+  echo "A not-suited verdict has nothing to approve. To ask for a flag anyway, comment @launchdarkly replan with a reason."
 }
 
 cmd_verdicts() {

@@ -106,6 +106,8 @@ A push to an open PR does not start a new analysis. To run it again, comment `@l
 
 ## Approve the flag
 
+Approve creates the flag a plan recommended. When the comment says LaunchDarkly suggests no changes, there is nothing to approve, and `verify` stops without the merge and install steps. To ask for a flag anyway, comment `@launchdarkly replan` with a reason. That starts a new analysis.
+
 If the plan recommends a flag, comment on the PR:
 
 ```

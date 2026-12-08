@@ -231,6 +231,9 @@ cmd_verify() {
   # Pick the comments by who wrote them, not by what they say. The plan names the product
   # only in lowercase links (app.launchdarkly.com), and your own "@launchdarkly approve flag"
   # reply would match a text search. The bot's login is launchdarkly[bot].
+  # "none" means the plan recommended no flag. "flag" means it recommended one. "pending" means
+  # the comment is not here yet, or its wording is one we have not classified.
+  local plan="pending"
   comments="$(gh api "repos/${name_with_owner}/issues/${number}/comments" \
     --jq '.[] | select(.user.login | test("^launchdarkly"; "i")) | .body' | head -c 600 || true)"
   if [[ -n "$comments" ]]; then
@@ -238,10 +241,17 @@ cmd_verify() {
     echo "$comments"
     echo "${B}----------------------------------------------${N}"
     if echo "$comments" | grep -qi "suggests no changes"; then
+      plan="none"
       field "meaning:" "Release Autopilot analyzed the change and chose not to recommend a flag."
       echo "  This is a valid result and proves setup. Release Autopilot favors no flag for small,"
-      echo "  low-risk changes. To ask for one, comment on the PR with your reason, for example:"
+      echo "  low-risk changes."
+      echo "  $(hl '@launchdarkly approve flag') does not apply. Approve creates the flag a plan recommended,"
+      echo "  and this plan recommended none, so there is nothing to approve."
+      echo "  To ask for a flag anyway, comment on the PR with your reason. That starts a new analysis:"
       echo "    $(hl '@launchdarkly replan this change needs its own flag')"
+    elif echo "$comments" | grep -qi "Feature flag recommended"; then
+      plan="flag"
+      field "meaning:" "Release Autopilot recommends a flag. Approve is the human step that creates it."
     fi
   elif [[ "$analysis_done" == "yes" ]]; then
     echo "The check succeeded but no LaunchDarkly comment was found. Open the PR on GitHub and look for the plan."
@@ -249,21 +259,30 @@ cmd_verify() {
 
   echo
   echo "${B}Proof is complete${N} when the ${B}LaunchDarkly / Analysis${N} check shows completed/success."
-  echo "If the plan recommends a flag, creating it takes a human: comment $(hl '@launchdarkly approve flag')"
-  echo "Run that by hand; this script never approves."
-  echo
-  echo "${B}Next steps, after the check completes:${N}"
-  echo "  1. Approve (if you want the flag): comment $(hl '@launchdarkly approve flag') on the PR."
-  echo "     LaunchDarkly creates the flag named in the plan (off) and pushes one commit that gates the page."
-  echo "  2. Click Merge pull request on GitHub. Not Squash and merge. That keeps your commit and LaunchDarkly's"
-  echo "     apart, so the app's Code tab shows two changes."
-  echo "  3. In your clone: git switch main && git pull   (this brings in the gated code)"
-  echo "  4. From your private repo clone, install the SDK into the shared 80-series venv (the venv lives in lunch-marcoly):"
-  echo "       python3 -m venv ${VENV} && ${VENV}/bin/pip install -r ${DEST}/requirements.txt"
-  echo "  5. Run the app:  ${VENV}/bin/python ${DEST}/server.py"
-  echo "  6. To see the page: export LD_SDK_KEY (server-side, for the environment you will toggle), then turn the flag on:"
-  echo "       prove-setup.sh flag on     (needs LD_ACCESS_TOKEN and LD_PROJECT_KEY; or use the LaunchDarkly UI)"
-  echo "     Restart the app and log in again."
+  case "$plan" in
+    none)
+      echo "Nothing to approve, and nothing to install. The finished check is the result." ;;
+    flag)
+      echo "Creating the flag takes a human: comment $(hl '@launchdarkly approve flag')"
+      echo "Run that by hand; this script never approves."
+      echo
+      echo "${B}Next steps, after you approve:${N}"
+      echo "  1. Comment $(hl '@launchdarkly approve flag') on the PR."
+      echo "     LaunchDarkly creates the flag named in the plan (off) and pushes one commit that gates the page."
+      echo "  2. Click Merge pull request on GitHub. Not Squash and merge. That keeps your commit and LaunchDarkly's"
+      echo "     apart, so the app's Code tab shows two changes."
+      echo "  3. In your clone: git switch main && git pull   (this brings in the gated code)"
+      echo "  4. From your private repo clone, install the SDK into the shared 80-series venv (the venv lives in lunch-marcoly):"
+      echo "       python3 -m venv ${VENV} && ${VENV}/bin/pip install -r ${DEST}/requirements.txt"
+      echo "  5. Run the app:  ${VENV}/bin/python ${DEST}/server.py"
+      echo "  6. To see the page: export LD_SDK_KEY (server-side, for the environment you will toggle), then turn the flag on:"
+      echo "       prove-setup.sh flag on     (needs LD_ACCESS_TOKEN and LD_PROJECT_KEY; or use the LaunchDarkly UI)"
+      echo "     Restart the app and log in again." ;;
+    *)
+      echo "If the plan recommends a flag, comment $(hl '@launchdarkly approve flag'). That creates the flag the plan named."
+      echo "If the plan says it suggests no changes, there is nothing to approve. Ask with $(hl '@launchdarkly replan') and a reason."
+      echo "Run either by hand; this script never approves." ;;
+  esac
 }
 
 # --- LaunchDarkly REST API helpers (used by flag and reset) -------------------------------
