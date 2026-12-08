@@ -1,0 +1,93 @@
+diff --git a/801-hello-app/requirements.txt b/801-hello-app/requirements.txt
+new file mode 100644
+index 0000000..44ac004
+--- /dev/null
++++ b/801-hello-app/requirements.txt
+@@ -0,0 +1 @@
++launchdarkly-server-sdk>=9,<10
+diff --git a/801-hello-app/server.py b/801-hello-app/server.py
+index e4bca2d..dc8d882 100644
+--- a/801-hello-app/server.py
++++ b/801-hello-app/server.py
+@@ -16,6 +16,7 @@ anything else on disk.
+ from __future__ import annotations
+ 
+ import json
++import os
+ import secrets
+ import time
+ from html import escape
+@@ -73,6 +74,43 @@ def page(title: str, body: str, user: str | None = None) -> bytes:
+     return html.encode()
+ 
+ 
++GREETING_FLAG = "time-of-day-greeting"  # LaunchDarkly flag that turns on the time-of-day greeting
++_ld_client = None
++
++
++def ld_client():
++    """The LaunchDarkly client, or None when the SDK or LD_SDK_KEY is missing. Flags then read as off."""
++    global _ld_client
++    if _ld_client is None:
++        sdk_key = os.environ.get("LD_SDK_KEY")
++        if not sdk_key:
++            return None
++        try:
++            import ldclient
++            from ldclient.config import Config
++        except ImportError:
++            return None
++        ldclient.set_config(Config(sdk_key))
++        _ld_client = ldclient.get()
++    return _ld_client
++
++
++def flag_on(flag_key: str, user: str | None) -> bool:
++    """Evaluate a boolean flag for this user. Off when LaunchDarkly is not available."""
++    client = ld_client()
++    if client is None:
++        return False
++    from ldclient import Context
++
++    return bool(client.variation(flag_key, Context.builder(user or "anonymous").build(), False))
++
++
++def greeting(hour: int | None = None) -> str:
++    """Good morning, afternoon, or evening, by the server's clock."""
++    hour = time.localtime().tm_hour if hour is None else hour
++    return "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
++
++
+ LOGIN_FORM = """
+ <h1>Log in</h1>
+ <form method="post" action="/login">
+@@ -145,7 +183,9 @@ class Handler(BaseHTTPRequestHandler):
+         elif path == "/login":
+             self.send_page(200, page("Log in", LOGIN_FORM))
+         elif path == "/hello" and user:
+-            self.send_page(200, page("Hello", f"<h1>Hello, {escape(user)}!</h1>", user))
++            # The greeting is behind a flag. With the flag off, the page says plain Hello.
++            heading = greeting() if flag_on(GREETING_FLAG, user) else "Hello"
++            self.send_page(200, page("Hello", f"<h1>{heading}, {escape(user)}!</h1>", user))
+         elif path == "/logout":
+             token = SimpleCookie(self.headers.get("Cookie", ""))
+             if "session" in token:
+diff --git a/801-hello-app/test_server.py b/801-hello-app/test_server.py
+index 5c86060..d406f85 100644
+--- a/801-hello-app/test_server.py
++++ b/801-hello-app/test_server.py
+@@ -114,6 +114,14 @@ class SmokeTest(unittest.TestCase):
+         self.assertEqual(response.status, 200)
+         self.assertIn(b"Hello, demo!", data)
+ 
++    def test_greeting_follows_the_hour(self):
++        self.assertEqual(server.greeting(6), "Good morning")
++        self.assertEqual(server.greeting(12), "Good afternoon")
++        self.assertEqual(server.greeting(18), "Good evening")
++
++    def test_greeting_flag_is_off_without_an_sdk_key(self):
++        self.assertFalse(server.flag_on(server.GREETING_FLAG, "demo"))
++
+     def test_hello_requires_login(self):
+         response, _ = self.request("GET", "/hello")
+         self.assertEqual(response.status, 303)

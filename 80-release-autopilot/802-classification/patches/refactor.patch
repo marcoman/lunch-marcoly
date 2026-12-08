@@ -1,0 +1,25 @@
+diff --git a/801-hello-app/server.py b/801-hello-app/server.py
+index e4bca2d..987e7ab 100644
+--- a/801-hello-app/server.py
++++ b/801-hello-app/server.py
+@@ -46,11 +46,16 @@ DEMO_USER, DEMO_PASSWORD = "demo", "demo"
+ SESSIONS: dict[str, str] = {}  # session token -> username, kept in memory only
+ 
+ 
++def nav_html(user: str | None) -> str:
++    """The header links. They show only when someone is logged in."""
++    if not user:
++        return ""
++    return '<nav><a href="/hello">Hello</a> <a href="/logout">Log out</a></nav>'
++
++
+ def page(title: str, body: str, user: str | None = None) -> bytes:
+-    """Wrap a body in the shared layout: header, page, and drawer. The nav shows only when logged in."""
+-    nav = ""
+-    if user:
+-        nav = '<nav><a href="/hello">Hello</a> <a href="/logout">Log out</a></nav>'
++    """Wrap a body in the shared layout: header, page, and drawer."""
++    nav = nav_html(user)
+     html = (
+         "<!doctype html><html lang=en><meta charset=utf-8>"
+         '<meta name="viewport" content="width=device-width, initial-scale=1">'

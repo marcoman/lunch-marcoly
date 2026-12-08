@@ -1,0 +1,44 @@
+diff --git a/801-hello-app/server.py b/801-hello-app/server.py
+index e4bca2d..b640bd0 100644
+--- a/801-hello-app/server.py
++++ b/801-hello-app/server.py
+@@ -73,6 +73,12 @@ def page(title: str, body: str, user: str | None = None) -> bytes:
+     return html.encode()
+ 
+ 
++def greeting(hour: int | None = None) -> str:
++    """Good morning, afternoon, or evening, by the server's clock."""
++    hour = time.localtime().tm_hour if hour is None else hour
++    return "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
++
++
+ LOGIN_FORM = """
+ <h1>Log in</h1>
+ <form method="post" action="/login">
+@@ -145,7 +151,7 @@ class Handler(BaseHTTPRequestHandler):
+         elif path == "/login":
+             self.send_page(200, page("Log in", LOGIN_FORM))
+         elif path == "/hello" and user:
+-            self.send_page(200, page("Hello", f"<h1>Hello, {escape(user)}!</h1>", user))
++            self.send_page(200, page("Hello", f"<h1>{greeting()}, {escape(user)}!</h1>", user))
+         elif path == "/logout":
+             token = SimpleCookie(self.headers.get("Cookie", ""))
+             if "session" in token:
+diff --git a/801-hello-app/test_server.py b/801-hello-app/test_server.py
+index 5c86060..1ca2953 100644
+--- a/801-hello-app/test_server.py
++++ b/801-hello-app/test_server.py
+@@ -112,7 +112,12 @@ class SmokeTest(unittest.TestCase):
+         cookie = self.login_cookie()
+         response, data = self.request("GET", "/hello", headers={"Cookie": cookie})
+         self.assertEqual(response.status, 200)
+-        self.assertIn(b"Hello, demo!", data)
++        self.assertRegex(data.decode(), r"Good (morning|afternoon|evening), demo!")
++
++    def test_greeting_follows_the_hour(self):
++        self.assertEqual(server.greeting(6), "Good morning")
++        self.assertEqual(server.greeting(12), "Good afternoon")
++        self.assertEqual(server.greeting(18), "Good evening")
+ 
+     def test_hello_requires_login(self):
+         response, _ = self.request("GET", "/hello")

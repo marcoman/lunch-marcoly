@@ -28,12 +28,15 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SAMPLE="${HERE}/app"
-PATCH="${HERE}/patches/settings-page.patch"
+# Later examples reuse this script. 802-classification/scripts/classify.sh sets the LAB_*
+# variables below to open a different change on its own branch. Without them, this is 801.
+PATCH="${LAB_PATCH:-${HERE}/patches/settings-page.patch}"
 # The folder in your repo and the branch carry the lab's example number (801),
 # so you can match what you see in GitHub to this folder in lunch-marcoly.
 DEST="801-hello-app"
-BRANCH="801-settings-page"
-PR_TITLE="Add a settings page"
+BRANCH="${LAB_BRANCH:-801-settings-page}"
+PR_TITLE="${LAB_PR_TITLE:-Add a settings page}"
+PR_BODY="${LAB_PR_BODY:-801-hello-app proof PR. Adds a settings page that saves choices to a file. Release Autopilot should analyze this change when the PR opens.}"
 # The flag key is not fixed. resolve_flag_key reads it from the app's code, which is the
 # key the approved plan named.
 FLAG_KEY=""
@@ -148,8 +151,8 @@ cmd_change() {
   git rev-parse --verify --quiet "$BRANCH" >/dev/null && die "branch ${BRANCH} exists. Delete it, or push it and open the PR by hand"
 
   git switch -c "$BRANCH"
-  # The patch adds a /settings page to ${DEST}/server.py: a new screen that writes data to a file.
-  # Release Autopilot treats new user-facing paths and data writes as reasons to recommend a flag.
+  # In 801 the patch adds a /settings page to ${DEST}/server.py: a new screen that writes data to a
+  # file. Release Autopilot treats new user-facing paths and data writes as reasons to recommend a flag.
   git apply "$PATCH" || die "patch did not apply. Is the baseline unchanged?"
   git add "$DEST"
   git commit -m "${PR_TITLE}"
@@ -159,16 +162,18 @@ cmd_change() {
   local url
   url="$(gh pr create --base "$default_branch" --head "$BRANCH" \
     --title "$PR_TITLE" \
-    --body "801-hello-app proof PR. Adds a settings page that saves choices to a file. Release Autopilot should analyze this change when the PR opens.")"
+    --body "$PR_BODY")"
   echo "ok: opened ${url}"
   echo
   echo "${B}What happens next:${N}"
-  echo "  0. This PR also adds requirements.txt, which lists the LaunchDarkly SDK. You install it later, after the flag exists."
+  if grep -q "requirements.txt" "$PATCH"; then
+    echo "  0. This PR also adds requirements.txt, which lists the LaunchDarkly SDK. You install it later, after the flag exists."
+  fi
   echo "  1. GitHub tells the LaunchDarkly GitHub App that a PR opened."
   echo "  2. The app adds a LaunchDarkly check to the PR. It starts as in_progress."
   echo "  3. Release Autopilot reads your diff, then posts a comment with its plan."
   echo "  4. The check moves to completed/success. The whole run can take up to about 10 minutes."
-  echo "${B}Run:${N} prove-setup.sh verify   (repeat it until the check completes)"
+  echo "${B}Run:${N} ${LAB_VERIFY_HINT:-prove-setup.sh verify}   (repeat it until the check completes)"
 }
 
 cmd_verify() {
@@ -344,6 +349,15 @@ cmd_flag() {
   fi
 }
 
+# Every branch the lab may have made: this example's, plus the 802 variants that classify.sh opens.
+lab_branches() {
+  {
+    echo "$BRANCH"
+    git for-each-ref --format='%(refname:short)' 'refs/heads/802-*'
+    git ls-remote --heads origin '802-*' | sed 's|.*refs/heads/||'
+  } | sort -u
+}
+
 # Put the repo back to the state before baseline, so you can start over.
 # Safe by default: it adds one commit to the default branch and never rewrites history.
 cmd_reset() {
@@ -370,7 +384,7 @@ cmd_reset() {
   if [[ "$delete_flag" == "yes" ]]; then resolve_flag_key; ld_require_env; fi
 
   echo "This resets ${name_with_owner} to the state before ${DEST}:"
-  echo "  - close any open PR from ${BRANCH}, and delete that branch on GitHub and locally"
+  echo "  - close any open PR from ${BRANCH} (and from any 802- branch), and delete those branches on GitHub and locally"
   echo "  - remove ${DEST}/ and ${GUIDANCE_DEST} from ${default_branch} in one new commit"
   echo "  - delete leftover local files in ${DEST}/ (saved settings, caches)"
   if [[ "$delete_flag" == "yes" ]]; then
@@ -390,16 +404,18 @@ cmd_reset() {
   [[ "$(git rev-parse --abbrev-ref HEAD)" == "$default_branch" ]] || die "could not switch to ${default_branch}"
   git pull --ff-only origin "$default_branch" || die "could not fast-forward ${default_branch}. Resolve that first, then run reset again"
 
-  local pr
-  for pr in $(gh pr list --head "$BRANCH" --state open --json number -q '.[].number'); do
-    gh pr close "$pr" --comment "Closed by prove-setup.sh reset"
+  local pr branch
+  for branch in $(lab_branches); do
+    for pr in $(gh pr list --head "$branch" --state open --json number -q '.[].number'); do
+      gh pr close "$pr" --comment "Closed by prove-setup.sh reset"
+    done
+    if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+      git push origin --delete "$branch"
+    fi
+    if git rev-parse --verify --quiet "$branch" >/dev/null; then
+      git branch -D "$branch"
+    fi
   done
-  if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-    git push origin --delete "$BRANCH"
-  fi
-  if git rev-parse --verify --quiet "$BRANCH" >/dev/null; then
-    git branch -D "$BRANCH"
-  fi
 
   git rm -r -q --ignore-unmatch -- "$DEST" "$GUIDANCE_DEST"
   if ! git diff --cached --quiet; then
