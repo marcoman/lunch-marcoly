@@ -34,7 +34,9 @@ GUIDANCE_LOW="${HERE}/guidance/801-hello-app-low-overhead.md"
 GUIDANCE_DEST=".launchdarkly/801-hello-app.md"
 APP="801-hello-app"
 
-if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then B=$'\033[1m'; N=$'\033[0m'; else B=""; N=""; fi
+# E is bright cyan, for the Expect line. The numbered instructions are light green, and they
+# are printed by prove-setup.sh. The two colors stay apart on a dark terminal.
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then B=$'\033[1m'; E=$'\033[1;96m'; N=$'\033[0m'; else B=""; E=""; N=""; fi
 
 die() { echo "error: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required"; }
@@ -86,14 +88,17 @@ on_default_branch() {
   git pull --ff-only origin "$branch" >/dev/null || die "could not fast-forward ${branch}"
 }
 
-# Name the outcome from a plan comment. Only two wordings are known so far: "Feature flag
-# recommended" (suggested) and "suggests no changes" (not-suited). The comments for
-# already-flagged and reuse-existing are captured in the calibration run, then added here.
+# Name the outcome from a plan comment. Wordings seen so far:
+#   "suggests no changes"            not-suited
+#   "Feature flag recommended"       suggested
+#   "already gated" / "already flagged"   already-flagged (second run, greeting-flagged)
+# reuse-existing is still unseen.
 outcome_of() {
   local text
   text="$(cat)"
   if [[ -z "$text" ]]; then echo "none yet"
   elif grep -qi "suggests no changes" <<<"$text"; then echo "not-suited (no flag recommended)"
+  elif grep -qi "already gated\|already flagged" <<<"$text"; then echo "already-flagged"
   elif grep -qi "Feature flag recommended" <<<"$text"; then echo "suggested"
   else echo "not recognized yet. Read the comment, and see the README on calibration"; fi
 }
@@ -179,7 +184,7 @@ cmd_open() {
     echo "Posture means how readily the repo wants flags. Low-overhead asks for a flag on a small"
     echo "customer-visible change. That is why this pull request exists."
   fi
-  echo "${B}Expect:${N} ${EXPECT}"
+  echo "${E}Expect: ${EXPECT}${N}"
   LAB_BRANCH="$BRANCH" LAB_PATCH="${HERE}/patches/${PATCH}.patch" LAB_PR_TITLE="$TITLE" LAB_PR_BODY="$BODY" \
     LAB_VERIFY_HINT="classify.sh verify ${v}" "$PROVE" change
 }
@@ -193,7 +198,7 @@ cmd_verify() {
   number="$(gh pr view "$BRANCH" --json number -q .number 2>/dev/null)" || return 0
   echo
   printf '%s%-9s%s %s\n' "$B" "outcome:" "$N" "$(plan_comment "$number" | outcome_of)"
-  printf '%s%-9s%s %s\n' "$B" "expected:" "$N" "$EXPECT"
+  printf '%sexpected: %s%s\n' "$E" "$EXPECT" "$N"
   echo
   echo "802 stops at this verdict. Do not approve."
   echo "@launchdarkly approve flag creates the flag a plan recommended. That is how 801 continues, and this lesson does not."

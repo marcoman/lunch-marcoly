@@ -52,14 +52,18 @@ VENV="$(cd "${HERE}/.." && pwd)/.venv"
 # Terminal emphasis. Bold and color codes appear only when the output goes to a terminal,
 # and NO_COLOR turns them off (https://no-color.org). Piped output stays plain text.
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
-  B=$'\033[1m'; Y=$'\033[1;33m'; G=$'\033[1;32m'; N=$'\033[0m'
+  B=$'\033[1m'; Y=$'\033[1;33m'; G=$'\033[1;32m'; I=$'\033[92m'; N=$'\033[0m'
 else
-  B=""; Y=""; G=""; N=""
+  B=""; Y=""; G=""; I=""; N=""
 fi
 # field LABEL TEXT: a bold, padded label, then the text. The GitHub status lines use it.
 field() { printf '%s%-11s%s %s\n' "$B" "$1" "$N" "$2"; }
 # hl TEXT: a phrase the reader must type or paste, in bold yellow.
 hl() { printf '%s%s%s' "$Y" "$1" "$N"; }
+# inst LINE: a numbered instruction, in light green, for light text on a dark background.
+inst() { printf '%s%s%s\n' "$I" "$1" "$N"; }
+# cmd TEXT: a paste-command inside an inst line. Yellow, then back to the instruction color.
+cmd() { printf '%s%s%s' "$Y" "$1" "$I"; }
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -111,10 +115,10 @@ cmd_preflight() {
 
   echo "ok: ${name_with_owner} is private, default branch ${default_branch}, tree clean"
   echo "next, in LaunchDarkly (signed in as the member who will open PRs):"
-  echo "  1. Automations: $(automations_url)"
-  echo "     Confirm ${name_with_owner} is mapped to your project and auto-flagging is on."
-  echo "     Leave auto-releasing off for now. It needs a default flag release plan first (a later example)."
-  echo "  2. Your GitHub identity is connected (Authorize GitHub on the GitHub App integration)."
+  inst "  1. Automations: $(automations_url)"
+  inst "     Confirm ${name_with_owner} is mapped to your project and auto-flagging is on."
+  inst "     Leave auto-releasing off for now. It needs a default flag release plan first (a later example)."
+  inst "  2. Your GitHub identity is connected (Authorize GitHub on the GitHub App integration)."
   echo "Then run: prove-setup.sh baseline"
 }
 
@@ -167,12 +171,12 @@ cmd_change() {
   echo
   echo "${B}What happens next:${N}"
   if grep -q "requirements.txt" "$PATCH"; then
-    echo "  0. This PR also adds requirements.txt, which lists the LaunchDarkly SDK. You install it later, after the flag exists."
+    inst "  0. This PR also adds requirements.txt, which lists the LaunchDarkly SDK. You install it later, after the flag exists."
   fi
-  echo "  1. GitHub tells the LaunchDarkly GitHub App that a PR opened."
-  echo "  2. The app adds a LaunchDarkly check to the PR. It starts as in_progress."
-  echo "  3. Release Autopilot reads your diff, then posts a comment with its plan."
-  echo "  4. The check moves to completed/success. The whole run can take up to about 10 minutes."
+  inst "  1. GitHub tells the LaunchDarkly GitHub App that a PR opened."
+  inst "  2. The app adds a LaunchDarkly check to the PR. It starts as in_progress."
+  inst "  3. Release Autopilot reads your diff, then posts a comment with its plan."
+  inst "  4. The check moves to completed/success. The whole run can take up to about 10 minutes."
   echo "${B}Run:${N} ${LAB_VERIFY_HINT:-prove-setup.sh verify}   (repeat it until the check completes)"
 }
 
@@ -267,17 +271,17 @@ cmd_verify() {
       echo "Run that by hand; this script never approves."
       echo
       echo "${B}Next steps, after you approve:${N}"
-      echo "  1. Comment $(hl '@launchdarkly approve flag') on the PR."
-      echo "     LaunchDarkly creates the flag named in the plan (off) and pushes one commit that gates the page."
-      echo "  2. Click Merge pull request on GitHub. Not Squash and merge. That keeps your commit and LaunchDarkly's"
-      echo "     apart, so the app's Code tab shows two changes."
-      echo "  3. In your clone: git switch main && git pull   (this brings in the gated code)"
-      echo "  4. From your private repo clone, install the SDK into the shared 80-series venv (the venv lives in lunch-marcoly):"
-      echo "       python3 -m venv ${VENV} && ${VENV}/bin/pip install -r ${DEST}/requirements.txt"
-      echo "  5. Run the app:  ${VENV}/bin/python ${DEST}/server.py"
-      echo "  6. To see the page: export LD_SDK_KEY (server-side, for the environment you will toggle), then turn the flag on:"
-      echo "       prove-setup.sh flag on     (needs LD_ACCESS_TOKEN and LD_PROJECT_KEY; or use the LaunchDarkly UI)"
-      echo "     Restart the app and log in again." ;;
+      inst "  1. Comment $(cmd '@launchdarkly approve flag') on the PR."
+      inst "     LaunchDarkly creates the flag named in the plan (off) and pushes one commit that gates the page."
+      inst "  2. Click Merge pull request on GitHub. Not Squash and merge. That keeps your commit and LaunchDarkly's"
+      inst "     apart, so the app's Code tab shows two changes."
+      inst "  3. In your clone: git switch main && git pull   (this brings in the gated code)"
+      inst "  4. From your private repo clone, install the SDK into the shared 80-series venv (the venv lives in lunch-marcoly):"
+      inst "       python3 -m venv ${VENV} && ${VENV}/bin/pip install -r ${DEST}/requirements.txt"
+      inst "  5. Run the app:  ${VENV}/bin/python ${DEST}/server.py"
+      inst "  6. To see the page: export LD_SDK_KEY (server-side, for the environment you will toggle), then turn the flag on:"
+      inst "       prove-setup.sh flag on     (needs LD_ACCESS_TOKEN and LD_PROJECT_KEY; or use the LaunchDarkly UI)"
+      inst "     Restart the app and log in again." ;;
     *)
       echo "If the plan recommends a flag, comment $(hl '@launchdarkly approve flag'). That creates the flag the plan named."
       echo "If the plan says it suggests no changes, there is nothing to approve. Ask with $(hl '@launchdarkly replan') and a reason."
