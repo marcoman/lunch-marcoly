@@ -1,6 +1,6 @@
 # 802-classification
 
-**Status: patches, guidance, and scripts are built and tested offline. Not yet run against real Release Autopilot, so no result below is confirmed. The monitor table waits for that run.**
+**Status: calibrated once, on December 8, 2026, against `marcoman/lunch-privately` pull requests #8–#11. Two of the four matched the hope. Nothing was approved, so no flag was created. The monitor table is still unbuilt.**
 
 Release Autopilot reads a pull request and decides whether the change needs a
 feature flag. The decision is one of four outcomes: `suggested`,
@@ -9,9 +9,9 @@ confidence, a risk, and reasons. The GitHub app also has `ask_human`, for when
 it needs to ask you a question first. You cannot force that one.
 
 [801-hello-app](../801-hello-app/) already showed `suggested`: a new settings
-page that writes data. This lesson shows the other outcomes, and shows that the
-same diff can change outcome when the repository guidance changes. It stops at
-the verdict. Nothing here is approved, so no flag is created.
+page that writes data. This lesson shows what Release Autopilot says about a
+refactor, a small copy change, that same copy change under different guidance,
+and that copy change already wrapped in a flag check. It stops at the verdict.
 
 Keywords: **Release Autopilot** · **auto-flagging** · **flag recommendation** ·
 **repository guidance** · **release posture**
@@ -21,102 +21,128 @@ Docs: [Release Autopilot FAQ](https://launchdarkly.com/docs/home/release-autopil
 
 ## Intended aha
 
-Release Autopilot does not flag everything. It recommends a flag when a change
-reaches users on a live path, and it recommends against one when nothing in
-production would notice. The reasons name the files and behaviors it saw, and
-the guidance file it used. One small feature can get three different answers,
-depending on how it is written and what your repo says about flags.
+Release Autopilot does not flag everything. A move of unchanged code gets no
+flag. A one-line change to the Hello heading also got no flag. Wrapping that
+heading in a check for a flag that does not exist yet produced a recommendation
+to create the flag.
+
+The low-overhead guidance was the part we hoped would change the answer, and on
+this run it did not. One run is not a law. The FAQ says two analyses of a
+borderline change can differ.
 
 ## The four pull requests
 
-All four run against the 801 baseline app. They are independent branches from
-the same baseline. Nothing is merged or approved.
+All four run against the 801 baseline app. They are independent branches.
+Nothing is merged or approved. B1 and B2 apply `patches/greeting.patch`, the
+same diff as `802-greeting`.
 
-| PR | Branch | The diff | Expected | What it shows |
+| PR | Branch | The diff | What we hoped, and why | December 8, 2026 |
 |---|---|---|---|---|
-| A | `802-refactor` | A pure refactor: the nav builder moves out of `page()`. No behavior change | `not-suited`, high confidence | Nothing in production would notice, so no flag |
-| B1 | `802-greeting` | A time-of-day greeting on `/hello`, under the baseline guidance (default conservative posture) | Probably no flag, lower confidence | A small visible change can go either way |
-| B2 | `802-greeting-low-overhead` | The same diff, opened after a guidance commit sets a low-overhead posture | `suggested` | Guidance alone flips the verdict |
-| C | `802-greeting-flagged` | The same greeting, already wrapped in a flag check in the diff | `already-flagged` | The classifier sees an existing gate |
+| A #8 | `802-refactor` | The nav builder moves out of `page()`. No behavior change | `not-suited`. Nothing a user can see changes | `not-suited`. "runtime behavior is identical" |
+| B1 #9 | `802-greeting` | A time-of-day greeting on `/hello`, under the default guidance | `not-suited`. A heading change, with no new page and no saved data | `not-suited`. "a visible copy change" |
+| B2 #11 | `802-greeting-low-overhead` | The same diff as `802-greeting`, opened after the low-overhead guidance was on the default branch | `suggested`. The guidance asks for a flag on any small customer-visible change | `not-suited`. "Copy-only change". The comment does not mention the guidance |
+| C #10 | `802-greeting-flagged` | The same greeting as `802-greeting`, already wrapped in a check for `time-of-day-greeting` | `already-flagged`. The diff already checks a flag | `suggested`. "Feature flag recommended: `time-of-day-greeting`", because that key does not exist in LaunchDarkly yet |
 
 Left out: `reuse-existing`. It needs an unreleased flag that already guards the
-same feature in LaunchDarkly, which is costly to stage, and it adds no new idea
-here. `ask_human` cannot be forced.
+same feature in LaunchDarkly. `ask_human` cannot be forced.
 
-## Things we do not know yet
+## Posture
 
-Settle these in a calibration run before the README states any result.
+**Posture** is LaunchDarkly's word for how readily this repository wants
+feature flags. The FAQ section "What guidance can set" uses it. The default
+posture is conservative: recommend a flag when a change is risky enough to need
+one. **Low-overhead** is the other leaning: recommend a flag for any balanced,
+customer-visible change, including a small one.
 
-- **Classification is not deterministic.** The FAQ says two analyses of a
-  borderline change can differ. B1 and B2 are borderline on purpose. Record the
-  real outcome of each run, state the expected one, and say what to do when the
-  model disagrees: reply `@launchdarkly replan` with a reason.
-- **Where guidance is read from.** The FAQ lists the sources, not whether the
-  default branch or the PR branch wins. Test it. B2 depends on it.
-- **How `already-flagged` behaves when the flag does not exist in
-  LaunchDarkly.** PR C carries its own small `flag_on` helper, shaped like the
-  one Release Autopilot wrote in 801, because the baseline has no SDK code.
-  The flag is never created here.
-- **The comment text** for every outcome except `suggested` and "suggests no
-  changes". Capture the real comments as test fixtures before writing a parser.
+`classify.sh posture low-overhead` does one thing. It copies
+`guidance/801-hello-app-low-overhead.md` over `.launchdarkly/801-hello-app.md`
+on the default branch, commits that, and pushes. The git fetch you see is the
+script making sure the default branch is current before that commit. If the
+file is already the low-overhead one, it commits nothing and says so.
+
+Release Autopilot reads guidance when it analyzes a pull request. A pull
+request that is already open is not analyzed again, so the posture has to be on
+the default branch **before** `open greeting-low-overhead`. On this run both
+the default branch and the new branch contained the low-overhead file, and the
+verdict still matched `802-greeting`.
 
 ## Run it
 
-From your private repo clone, after the 801 `preflight` and `baseline` steps
-(the 801 README has them). Each command is its own step, and `open` creates a
-real pull request.
+From your private repo clone, after the 801 `preflight` and `baseline` steps.
+`$LAB` in this lab points at `801-hello-app`, so the script is one directory up.
+Each `open` creates a real pull request.
 
 ```bash
-classify.sh list                       # the variants and what to expect
-classify.sh open refactor              # A
-classify.sh open greeting              # B1
-classify.sh open greeting-flagged      # C
-classify.sh posture low-overhead       # commits the guidance variant to the default branch
-classify.sh open greeting-low-overhead # B2
-classify.sh verify <variant>           # checks, the comment, and the outcome
-classify.sh verdicts                   # one line per 802 PR
+S="$LAB/../802-classification/scripts/classify.sh"
+
+$S list
+$S open refactor               # A. Hope: not-suited
+$S open greeting               # B1. Hope: not-suited. The diff the next PR repeats
+$S open greeting-flagged       # C. Hope: already-flagged
+$S posture low-overhead        # commits the guidance on the default branch
+$S open greeting-low-overhead  # B2. The same diff as 802-greeting. Hope: suggested
+$S verify <variant>
+$S verdicts
 ```
 
-`open` refuses when the guidance posture does not match the variant, because
-Release Autopilot reads guidance when it analyzes. A, B1, and C can run
-together. `prove-setup.sh reset` closes every `802-` PR and deletes those
-branches. Do not approve any of them. `classify.sh` has no approve command, on
-purpose.
+`open greeting-low-overhead` exists to hold the code change still and change
+only the guidance. It applies `patches/greeting.patch` on a branch cut from the
+default branch after the posture commit. The pull request body says "the same
+diff as 802-greeting" for that reason.
 
-`classify.sh` is a thin wrapper over `801-hello-app/scripts/prove-setup.sh`,
-which takes the branch, patch, title, and body from `LAB_*` variables.
+`open` refuses when the guidance posture does not match the variant.
+`prove-setup.sh reset` closes every `802-` PR and deletes those branches. Do
+not approve any of them. `classify.sh` has no approve command, on purpose.
+
+`verify` currently ends with the 801 "approve, merge, install the SDK" steps,
+including when the verdict is no flag. That wording is misleading here. Leave
+it until this example is finished, then make it say that those steps are how
+you would override a no-flag verdict, and that this lesson stops at the verdict.
+
+## What the comments looked like
+
+The headline we can parse is either "LaunchDarkly suggests no changes" or
+"Feature flag recommended". Confidence and risk were not in the visible
+comment. On the suggested comment, "Review Details" was collapsed, so those
+labels may be in there or only on the LaunchDarkly review page. Open that
+before writing the monitor parser.
+
+Every "suggests no changes" comment also says auto-releasing is off, so
+LaunchDarkly can't propose a release "for a flag the PR already uses". That
+sentence appears even when the diff uses no flag. It is LaunchDarkly's
+boilerplate.
+
+![Pull requests 8, 9, and 10 open, checks green](images/pr-list-8-9-10.png)
+
+![PR 8, the refactor: suggests no changes, runtime behavior is identical](images/pr-8-refactor.png)
+
+![PR 9, the greeting: suggests no changes, a visible copy change](images/pr-9-greeting.png)
+
+![PR 10, the flagged greeting: Feature flag recommended, time-of-day-greeting](images/pr-10-greeting-flagged.png)
+
+![PR 11, the same diff as 802-greeting under low-overhead guidance: suggests no changes](images/pr-11-greeting-low-overhead.png)
 
 ## Files
 
-- `patches/refactor.patch`, `greeting.patch`, `greeting-flagged.patch`: one per PR. B1 and B2 share `greeting.patch`.
+- `patches/refactor.patch`, `greeting.patch`, `greeting-flagged.patch`. B1 and B2 share `greeting.patch`.
 - `guidance/801-hello-app-low-overhead.md`: the baseline guidance plus a "Release posture" section.
 - `scripts/classify.sh`: the runner.
-- `scripts/test_patches.py`: every patch applies to the baseline and the app's tests pass. The refactor renders identical pages. The low-overhead guidance differs from the baseline only by the posture section. Run it with `python3 -m unittest test_patches`.
+- `scripts/test_patches.py`: every patch applies to the baseline and the app's tests pass. Run it with `python3 -m unittest test_patches`.
+- `images/`: the December 8, 2026 comments.
 
 ## Still to do
 
-1. **Calibration.** Run the sequence above on real Release Autopilot. Save each
-   real comment as a fixture, and record where guidance is read from. Each run
-   takes up to about 10 minutes. `classify.sh` recognizes only "Feature flag
-   recommended" and "suggests no changes" so far.
-2. **Monitor.** Read the outcome, confidence, risk, and guidance source from the
-   plan comment, and show them on the Plan card. Follow pull requests by branch
-   prefix (`802-`). Add a "this run" table with one row per PR. Poll only the PRs
-   that are still running, because four PRs at the current rate would pass
-   GitHub's hourly limit. A verdict arriving pulses like the other status
-   changes.
-3. **README.** What each verdict looks like for real, and what to do when the
-   model disagrees.
+1. **Monitor.** Read the outcome from the plan comment and show it on the Plan card. Follow pull requests by the `802-` branch prefix. Add a "this run" table. Poll only unfinished PRs. A verdict arriving pulses. Confidence and risk wait until we can see them in a comment or on the review page.
+2. **`verify` wording.** The 801 approve steps print after every verdict. Rewrite them once this example is done, so a no-flag result tells you the lesson stops here, and that approving would be an override.
+3. **A second run, only if we want one.** `@launchdarkly replan` on #11 would ask whether the low-overhead sentence can flip this diff. The first run did not.
 
 ## When implementing
 
-- Reuse the 801 baseline app (`:18010`). Start from `reset` and `baseline`,
-  then apply this example's patches. The example has no app and no port of its
-  own. Branch names carry the number, like 801.
+- Reuse the 801 baseline app (`:18010`). Start from `reset` and `baseline`, then apply this example's patches. The example has no app and no port of its own.
 - Each PR is non-draft, so Release Autopilot runs on open.
 
 ## Implementation
 
 | Language | Directory | Status |
 |----------|-----------|--------|
-| Shell + patches (runs on the 801 Python app) | `scripts/`, `patches/`, `guidance/` | Built, offline-tested |
+| Shell + patches (runs on the 801 Python app) | `scripts/`, `patches/`, `guidance/` | Calibrated once, December 8, 2026 |

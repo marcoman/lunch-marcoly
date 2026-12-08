@@ -98,7 +98,7 @@ lunch-marcoly/
 ├── 80-release-autopilot/        # Release Autopilot against your own private GitHub repo
 │   ├── monitor/                  # Built (v1, covers 801): read-only timeline of PR, checks, flag; python/ :18000
 │   ├── 801-hello-app/            # Login/hello/logout app, settings-page PR, flag proof
-│   ├── 802-classification/       # Stub: not-suited, already-flagged, guidance flip
+│   ├── 802-classification/       # Calibrated once: not-suited held; low-overhead did not flip; a missing flag was suggested
 │   ├── 803-auto-flagging/        # Stub: refine, replan, reject, revert
 │   ├── 804-release-plans/        # Stub: default flag release plan, auto-releasing
 │   ├── 805-rollback-and-fix/     # Stub: guarded rollout, rollback, fix
@@ -219,7 +219,7 @@ Each example may include implementations in any of these languages. Every applic
 | 70 | [70-model-demos](70-model-demos/) | Model apps. Children `701`–`705` inside the folder. `701`–`703` and `705` are stubs. `704-terraform-codegen` is Python **:8740** |
 | 80 | [80-release-autopilot](80-release-autopilot/) | Release Autopilot against a private GitHub repo that you own. Children `801`–`807` inside the folder |
 | 801 | [801-hello-app](80-release-autopilot/801-hello-app/) | Login/hello/logout web app. A settings-page PR gets a plan, and approving wraps the page in a flag |
-| 802 | [802-classification](80-release-autopilot/802-classification/) | **Stub:** `not-suited`, `already-flagged`, and a guidance flip |
+| 802 | [802-classification](80-release-autopilot/802-classification/) | Calibrated once (December 8, 2026). Refactor and greeting: `not-suited`. Low-overhead did not flip. A check for a missing flag: `suggested` |
 | 803 | [803-auto-flagging](80-release-autopilot/803-auto-flagging/) | **Stub:** `refine`, `replan`, `reject`, `revert` |
 | 804 | [804-release-plans](80-release-autopilot/804-release-plans/) | **Stub:** default flag release plan, then auto-releasing |
 | 805 | [805-rollback-and-fix](80-release-autopilot/805-rollback-and-fix/) | **Stub:** guarded rollout catches a regression, rolls back, then a fix ships |
