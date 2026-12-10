@@ -1,6 +1,6 @@
 # 802-classification
 
-**Status: calibrated once, on December 8, 2026, against `marcoman/lunch-privately` pull requests #8–#11. Two of the four matched the hope. Nothing was approved, so no flag was created. The monitor table is still unbuilt.**
+**Status: calibrated twice, on December 8, 2026, against `marcoman/lunch-privately` pull requests #8–#11. Refactor, greeting, and low-overhead greeting gave the same verdict both times. The flagged greeting gave `suggested` on the first run and `already gated` on the second, with the flag absent both times. Nothing was approved, so no flag was created. The monitor table is still unbuilt.**
 
 Release Autopilot reads a pull request and decides whether the change needs a
 feature flag. The decision is one of four outcomes: `suggested`,
@@ -22,13 +22,16 @@ Docs: [Release Autopilot FAQ](https://launchdarkly.com/docs/home/release-autopil
 ## Intended aha
 
 Release Autopilot does not flag everything. A move of unchanged code gets no
-flag. A one-line change to the Hello heading also got no flag. Wrapping that
-heading in a check for a flag that does not exist yet produced a recommendation
-to create the flag.
+flag. A one-line change to the Hello heading also got no flag, on both runs.
 
-The low-overhead guidance was the part we hoped would change the answer, and on
-this run it did not. One run is not a law. The FAQ says two analyses of a
-borderline change can differ.
+The low-overhead guidance was the part we hoped would change the answer. On
+both runs it did not. The FAQ says two analyses of a borderline change can
+differ, so one flip would not have been a surprise either.
+
+The flag check was the surprise. The diff checks a flag, `time-of-day-greeting`,
+that does not exist in LaunchDarkly. The first run recommended creating it. The
+second run called the change already gated. The flag was absent both times, so
+the verdict on this diff is not stable.
 
 ## The four pull requests
 
@@ -36,12 +39,15 @@ All four run against the 801 baseline app. They are independent branches.
 Nothing is merged or approved. B1 and B2 apply `patches/greeting.patch`, the
 same diff as `802-greeting`.
 
-| PR | Branch | The diff | What we hoped, and why | December 8, 2026 |
-|---|---|---|---|---|
-| A #8 | `802-refactor` | The nav builder moves out of `page()`. No behavior change | `not-suited`. Nothing a user can see changes | `not-suited`. "runtime behavior is identical" |
-| B1 #9 | `802-greeting` | A time-of-day greeting on `/hello`, under the default guidance | `not-suited`. A heading change, with no new page and no saved data | `not-suited`. "a visible copy change" |
-| B2 #11 | `802-greeting-low-overhead` | The same diff as `802-greeting`, opened after the low-overhead guidance was on the default branch | `suggested`. The guidance asks for a flag on any small customer-visible change | `not-suited`. "Copy-only change". The comment does not mention the guidance |
-| C #10 | `802-greeting-flagged` | The same greeting as `802-greeting`, already wrapped in a check for `time-of-day-greeting` | `already-flagged`. The diff already checks a flag | `suggested`. "Feature flag recommended: `time-of-day-greeting`", because that key does not exist in LaunchDarkly yet |
+| PR | Branch | The diff | What we hoped, and why | First run (Dec 8) | Second run (Dec 8) |
+|---|---|---|---|---|---|
+| A #8 | `802-refactor` | The nav builder moves out of `page()`. No behavior change | `not-suited`. Nothing a user can see changes | `not-suited`. "runtime behavior is identical" | `not-suited` |
+| B1 #9 | `802-greeting` | A time-of-day greeting on `/hello`, under the default guidance | `not-suited`. A heading change, with no new page and no saved data | `not-suited`. "a visible copy change" | `not-suited` |
+| B2 #11 | `802-greeting-low-overhead` | The same diff as `802-greeting`, opened after the low-overhead guidance was on the default branch | `suggested`. The guidance asks for a flag on any small customer-visible change | `not-suited`. "Copy-only change". The comment does not mention the guidance | `not-suited` |
+| C #10 | `802-greeting-flagged` | The same greeting as `802-greeting`, already wrapped in a check for `time-of-day-greeting` | `already-flagged`. The diff already checks a flag | `suggested`. "Feature flag recommended: `time-of-day-greeting`" | `already gated` by the existing flag, `time-of-day-greeting`. The flag was absent |
+
+Against our hopes, A and B1 matched on both runs. B2 missed on both. C missed on
+the first run and matched on the second.
 
 Left out: `reuse-existing`. It needs an unreleased flag that already guards the
 same feature in LaunchDarkly. `ask_human` cannot be forced.
@@ -62,9 +68,9 @@ file is already the low-overhead one, it commits nothing and says so.
 
 Release Autopilot reads guidance when it analyzes a pull request. A pull
 request that is already open is not analyzed again, so the posture has to be on
-the default branch **before** `open greeting-low-overhead`. On this run both
-the default branch and the new branch contained the low-overhead file, and the
-verdict still matched `802-greeting`.
+the default branch **before** `open greeting-low-overhead`. On both runs the
+default branch and the new branch contained the low-overhead file, and the
+verdict still came back `not-suited`.
 
 ## Run it
 
@@ -114,13 +120,17 @@ LaunchDarkly can't propose a release "for a flag the PR already uses". That
 sentence appears even when the diff uses no flag. It is LaunchDarkly's
 boilerplate.
 
+The second run's flagged comment was read on GitHub, not captured as a
+screenshot or fixture. `outcome_of` matches it on "already gated" (or "already
+flagged"). Capture it before anyone depends on that wording.
+
 ![Pull requests 8, 9, and 10 open, checks green](images/pr-list-8-9-10.png)
 
 ![PR 8, the refactor: suggests no changes, runtime behavior is identical](images/pr-8-refactor.png)
 
 ![PR 9, the greeting: suggests no changes, a visible copy change](images/pr-9-greeting.png)
 
-![PR 10, the flagged greeting: Feature flag recommended, time-of-day-greeting](images/pr-10-greeting-flagged.png)
+![PR 10, the flagged greeting, first run: Feature flag recommended, time-of-day-greeting](images/pr-10-greeting-flagged.png)
 
 ![PR 11, the same diff as 802-greeting under low-overhead guidance: suggests no changes](images/pr-11-greeting-low-overhead.png)
 
@@ -130,12 +140,13 @@ boilerplate.
 - `guidance/801-hello-app-low-overhead.md`: the baseline guidance plus a "Release posture" section.
 - `scripts/classify.sh`: the runner.
 - `scripts/test_patches.py`: every patch applies to the baseline and the app's tests pass. Run it with `python3 -m unittest test_patches`.
-- `images/`: the December 8, 2026 comments.
+- `images/`: the first run's comments, from December 8, 2026.
 
 ## Still to do
 
 1. **Monitor.** Read the outcome from the plan comment and show it on the Plan card. Follow pull requests by the `802-` branch prefix. Add a "this run" table. Poll only unfinished PRs. A verdict arriving pulses. Confidence and risk wait until we can see them in a comment or on the review page.
-2. **A second run.** The same four diffs, after `reset` and `baseline`. A pure refactor should stay `not-suited`. The flagged greeting stays `suggested` while `time-of-day-greeting` does not exist. The two greeting diffs are the close calls, and a second analysis can differ. There is no risk dial to set. Posture is the tie-break, and only when Release Autopilot judges the change equally likely to need a flag or not.
+2. **Capture the second-run comment.** The `already gated` wording exists only as a GitHub reading so far. Save it as a fixture.
+3. **Measure the flagged greeting, only if we want to.** Run `greeting-flagged` again with the flag still absent. If the verdict flips again, the flag check is not a reliable signal for `already-flagged`. Posture is the tie-break only when Release Autopilot judges a change equally likely to need a flag or not, and that does not explain this flip.
 
 ## When implementing
 
@@ -146,4 +157,4 @@ boilerplate.
 
 | Language | Directory | Status |
 |----------|-----------|--------|
-| Shell + patches (runs on the 801 Python app) | `scripts/`, `patches/`, `guidance/` | Calibrated once, December 8, 2026 |
+| Shell + patches (runs on the 801 Python app) | `scripts/`, `patches/`, `guidance/` | Calibrated twice, December 8, 2026 |

@@ -62,7 +62,8 @@
   <section id="login">
     <div class="app-banner">23-api-guarded-rollout[python]</div>
     <h1>Login</h1>
-    <p class="muted">Your username is the LaunchDarkly user context key.</p>
+    <div class="block-title">What this example is</div>
+    <p class="muted">One guarded release steps a flag from none to green and watches three guardrail metrics. If a guardrail trips, LaunchDarkly rolls the flag back to none. Log in, start the release, and watch the Guardrails tab.</p>
     <label for="username">Username</label>
     <input id="username" autocomplete="username" autofocus>
     <p id="login-error" class="error hidden">Username is required.</p>

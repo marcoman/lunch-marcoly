@@ -5,7 +5,7 @@ Release Autopilot, one step at a time. Each folder proves one part against a pri
 | Folder | What it proves | Status |
 |---|---|---|
 | [801-hello-app](801-hello-app/) | A private repo is ready: a PR that adds a settings page gets a LaunchDarkly check and a plan, and approving wraps the page in a flag | Built: web app, patch, README, and script |
-| [802-classification](802-classification/) | What Release Autopilot says about a refactor, a small copy change, that same diff under low-overhead guidance, and a flag check for a key that does not exist yet | Calibrated once (December 8, 2026): see its README |
+| [802-classification](802-classification/) | What Release Autopilot says about a refactor, a small copy change, that same diff under low-overhead guidance, and a flag check for a key that does not exist yet | Calibrated twice (December 8, 2026): see its README |
 | [803-auto-flagging](803-auto-flagging/) | Refine, replan, reject, and revert a flag proposal | Stub |
 | [804-release-plans](804-release-plans/) | A default flag release plan, and auto-releasing turned on | Stub |
 | [805-rollback-and-fix](805-rollback-and-fix/) | A guarded rollout catches a regression, rolls back, and a fix ships | Stub |

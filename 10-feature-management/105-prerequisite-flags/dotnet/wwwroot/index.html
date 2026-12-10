@@ -80,7 +80,8 @@
   <section id="login">
     <div class="app-banner">105-prerequisite-flags[dotnet]</div>
     <h1>Login</h1>
-    <p class="muted">One user context. The dependency lives in LaunchDarkly, not in application code.</p>
+    <div class="block-title">What this example is</div>
+    <p class="muted">A parent flag gates two child flags. LaunchDarkly enforces the dependency, not the app. Log in, then turn the parent on or off and watch Count and the host emoji follow.</p>
     <label for="username">Username</label>
     <input id="username" autocomplete="username" autofocus>
     <p id="login-error" class="error hidden">Username is required.</p>
@@ -253,8 +254,10 @@ return new
         flags=await response.json();
         const snapshot=JSON.stringify({p:flags.parent,c:flags.child,e:flags.emoji});
         if(snapshot!==lastSnapshot){
+          const hadSnapshot=!!lastSnapshot;
           lastSnapshot=snapshot;
           trace(flags.prerequisiteMet?"ok":"eval",`parent=${JSON.stringify(flags.parent.value)} (${reason(flags.parent)}); count=${flags.child.value} (${reason(flags.child)}); emoji=${flags.emoji&&flags.emoji.value} (${reason(flags.emoji)})`);
+          if(hadSnapshot&&!busy)refreshControls();
         }
         render();
       }catch(error){trace("bad",`Evaluation failed: ${error}`)}

@@ -16,16 +16,16 @@ TARGET="${2:-all}"
 case "$ACTION" in
   on) kind="turnFlagOn" ;;
   off) kind="turnFlagOff" ;;
-  *) echo "usage: $0 [on|off] [parent|child|emoji|all]" >&2; exit 1 ;;
+  *) echo "usage: $0 [on|off] [parent|count|emoji|all]" >&2; exit 1 ;;
 esac
 
 keys=()
 case "$TARGET" in
   parent) keys=("$PARENT_KEY") ;;
-  child) keys=("$CHILD_KEY") ;;
+  count|child) keys=("$CHILD_KEY") ;;
   emoji) keys=("$CHILD_EMOJI_KEY") ;;
   all) keys=("$PARENT_KEY" "$CHILD_KEY" "$CHILD_EMOJI_KEY") ;;
-  *) echo "usage: $0 [on|off] [parent|child|emoji|all]" >&2; exit 1 ;;
+  *) echo "usage: $0 [on|off] [parent|count|emoji|all]" >&2; exit 1 ;;
 esac
 
 for key in "${keys[@]}"; do

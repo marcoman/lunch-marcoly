@@ -32,6 +32,8 @@
     }
     #grid-screen { padding: 2rem; min-width: 0; outline: none; }
     .banner { color: #aaa; font-size: .875rem; margin-bottom: .5rem; }
+    .block-title { margin: 0 0 .4rem; color: #64b5f6; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .muted { color: #9a9aab; font-size: .85rem; }
     .header { line-height: 1.7; margin-bottom: 1.5rem; }
     .grid { display: grid; grid-template-columns: repeat(3, 80px); gap: 6px; }
     .cell {
@@ -81,6 +83,8 @@
   <section id="login">
     <div class="banner runtime-banner">18-sdk-fallbacks</div>
     <h1>Login</h1>
+    <div class="block-title">What this example is</div>
+    <p class="muted">Simulate losing LaunchDarkly, then watch the grid keep working. The SDK falls back to the default you pass, or to the last value it stored. Log in, then use the lab rail to see whether each value came from DEFAULT, LAST_KNOWN, or STREAM.</p>
     <label for="username">Username</label>
     <input id="username" autocomplete="username" autofocus>
     <p id="login-error" class="error hidden">Username is required.</p>

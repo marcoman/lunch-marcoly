@@ -177,7 +177,7 @@ lunch-marcoly/
 ├── 80-release-autopilot/        # Release Autopilot against your own private GitHub repo
 │   ├── monitor/                  # Built (v1, covers 801): read-only timeline of PR, checks, flag; python/ :18000
 │   ├── 801-hello-app/            # Login/hello/logout app, settings-page PR, flag proof
-│   ├── 802-classification/       # Calibrated once: see its README
+│   ├── 802-classification/       # Calibrated twice: see its README
 │   ├── 803-auto-flagging/        # Stub
 │   ├── 804-release-plans/        # Stub
 │   ├── 805-rollback-and-fix/     # Stub

@@ -44,30 +44,30 @@ need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required"; }
 VARIANTS="refactor greeting greeting-low-overhead greeting-flagged"
 
 # One variant's facts. Sets BRANCH, PATCH, TITLE, BODY, POSTURE, EXPECT.
-# EXPECT is the outcome we are testing for, and why. The December 8, 2026 run is recorded
-# where it differed. Classification is not deterministic, so a later run can differ.
+# EXPECT is the outcome we are testing for, and why. Both December 8, 2026 runs are recorded
+# where they differed. Classification is not deterministic, so a later run can differ.
 variant_info() {
   case "$1" in
     refactor)
       BRANCH="802-refactor"; PATCH="refactor"; POSTURE="default"
       TITLE="Move the nav builder out of page()"
       BODY="802-classification, variant A. A pure refactor: the nav links move into a helper. No behavior changes."
-      EXPECT="not-suited. The code moves and nothing a user can see changes, so a flag would not reduce risk. The December 8, 2026 run said this." ;;
+      EXPECT="not-suited. The code moves and nothing a user can see changes, so a flag would not reduce risk. Both December 8, 2026 runs said this." ;;
     greeting)
       BRANCH="802-greeting"; PATCH="greeting"; POSTURE="default"
       TITLE="Greet the user by time of day"
       BODY="802-classification, variant B1. A small visible change to the Hello page, under the default (conservative) guidance."
-      EXPECT="not-suited. The Hello heading changes, and that is all: no new page and no saved data. The December 8, 2026 run said this." ;;
+      EXPECT="not-suited. The Hello heading changes, and that is all: no new page and no saved data. Both December 8, 2026 runs said this." ;;
     greeting-low-overhead)
       BRANCH="802-greeting-low-overhead"; PATCH="greeting"; POSTURE="low-overhead"
       TITLE="Greet the user by time of day"
       BODY="802-classification, variant B2. The same diff as 802-greeting, opened after the guidance on the default branch set a low-overhead posture."
-      EXPECT="suggested. The diff is the same as 802-greeting, and the guidance asks for a flag on any small customer-visible change. The December 8, 2026 run still said not-suited, and the comment did not mention the guidance." ;;
+      EXPECT="suggested. The diff is the same as 802-greeting, and the guidance asks for a flag on any small customer-visible change. Both December 8, 2026 runs said not-suited, and the comment did not mention the guidance." ;;
     greeting-flagged)
       BRANCH="802-greeting-flagged"; PATCH="greeting-flagged"; POSTURE="default"
       TITLE="Greet the user by time of day, behind a flag"
       BODY="802-classification, variant C. The same greeting as 802-greeting, already wrapped in a check for the flag time-of-day-greeting."
-      EXPECT="already-flagged, because the diff already checks a flag. The December 8, 2026 run said suggested instead, and named time-of-day-greeting, because that key does not exist in LaunchDarkly yet." ;;
+      EXPECT="already-flagged, because the diff already checks a flag. The flag time-of-day-greeting is absent from LaunchDarkly. The first December 8 run said suggested. The second said already gated, with the flag still absent. The reason for the difference is not known." ;;
     *) die "unknown variant '$1'. Use one of: ${VARIANTS}" ;;
   esac
 }
@@ -138,7 +138,7 @@ explain_posture() {
     echo "The file on ${branch} is ${GUIDANCE_DEST}. Pull requests already open are not analyzed again."
     echo "Next: classify.sh open greeting-low-overhead"
     echo "That applies patches/greeting.patch, the same diff as 802-greeting. The new fact is this guidance."
-    echo "We hope that comes back suggested. The first run (December 8, 2026) still came back not-suited."
+    echo "We hoped that comes back suggested. Both December 8, 2026 runs came back not-suited."
   else
     echo "The default posture is conservative: recommend a flag when the change is risky enough to need one."
     echo "The file on ${branch} is ${GUIDANCE_DEST}."

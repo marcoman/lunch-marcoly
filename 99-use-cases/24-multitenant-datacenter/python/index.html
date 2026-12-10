@@ -115,7 +115,9 @@
       font-size: 0.75rem;
       padding: 0.12rem 0.15rem;
       border-radius: 4px;
+      cursor: pointer;
     }
+    .row:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
     .row.selected { background: color-mix(in srgb, var(--accent) 18%, transparent); }
     .row button {
       border: 0;
@@ -944,6 +946,18 @@
       return card;
     }
 
+    function selectRow(dcKey, name, size, tenancy, customer) {
+      selected = {
+        id: replicaKey(dcKey, name) + ":" + size,
+        text: contextFor(dcKey, name, size, tenancy, customer),
+      };
+      document.getElementById("context-lead").textContent = dcKey + " · " + name + " · " + SIZE_LETTER[size];
+      document.getElementById("context-json").textContent = JSON.stringify(selected.text, null, 2);
+      document.getElementById("context-variations").textContent = "Evaluating…";
+      render();
+      evaluateSelected();
+    }
+
     function replicaBox(dc, name, tenancy, customer) {
       const box = document.createElement("div");
       box.className = "replica" + (flags.fill ? " filled" : "");
@@ -957,20 +971,10 @@
         const row = document.createElement("div");
         const id = replicaKey(dc.key, name) + ":" + size;
         row.className = "row" + (selected && selected.id === id ? " selected" : "");
+        row.addEventListener("click", () => selectRow(dc.key, name, size, tenancy, customer));
         const sizeButton = document.createElement("button");
         sizeButton.type = "button";
         sizeButton.textContent = SIZE_LETTER[size];
-        sizeButton.addEventListener("click", () => {
-          selected = {
-            id,
-            text: contextFor(dc.key, name, size, tenancy, customer),
-          };
-          document.getElementById("context-lead").textContent = dc.key + " · " + name + " · " + SIZE_LETTER[size];
-          document.getElementById("context-json").textContent = JSON.stringify(selected.text, null, 2);
-          document.getElementById("context-variations").textContent = "Evaluating…";
-          render();
-          evaluateSelected();
-        });
         const version = document.createElement("span");
         version.className = "version";
         version.textContent = versionFor(size, dc.key, name);
@@ -1729,7 +1733,20 @@
         buildRoll();
         buildFlags();
         previousStates = collectStates();
-        render();
+        const firstDc = floor.datacenters[0];
+        const firstSize = floor.sizes[0];
+        if (firstDc && firstSize) {
+          if (firstDc.shared.length) {
+            selectRow(firstDc.key, firstDc.shared[0], firstSize, "multi", null);
+          } else if (firstDc.customers.length) {
+            const firstCustomer = firstDc.customers[0];
+            selectRow(firstDc.key, firstDc.dedicated[firstCustomer][0], firstSize, "single", firstCustomer);
+          } else {
+            render();
+          }
+        } else {
+          render();
+        }
         fetch("/api/flags").then((response) => response.json()).then(applySnapshot).catch(() => {});
       })
       .catch(() => {
