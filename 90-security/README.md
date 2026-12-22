@@ -31,17 +31,18 @@ endpoints live in [application.md](application.md).
 
 ## Branding (`bank.json`)
 
-[bank.json](bank.json) sets the bank name, icon, and account count for every
-example in the series.
+Copy [bank.json.example](bank.json.example) to `bank.json` to customize the bank
+name, icon, and account count for every example in the series.
 
 | Field | Meaning |
 |-------|---------|
 | `bankName` | Main heading and page title |
-| `icon` | Image path relative to `bank.json`. It must stay inside `90-security/` |
+| `icon` | Image path relative to `90-security/` (put customer logos in `customizations/`) |
 | `accountCount` | Displayed total. The activity log samples 20 customers |
 
-A missing file or bad value falls back to ResilienceBank. This file is tracked
-in git, so do not commit a real customer's name or logo.
+A missing `bank.json` or bad value falls back to ResilienceBank and
+`assets/bank-icon.svg`. Both `bank.json` and `customizations/` are git-ignored
+so customer names and logos stay local.
 
 ## Build order
 

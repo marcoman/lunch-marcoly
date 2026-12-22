@@ -28,8 +28,10 @@ python3 -m unittest test_app.py -v
 
 ## Branding
 
-The bank name, icon, and account count come from
-[../../bank.json](../../bank.json). Edit it and reload the page.
+The bank name, icon, and account count come from `90-security/bank.json`
+(git-ignored; copy [../../bank.json.example](../../bank.json.example) to create
+it, and put customer logos in `90-security/customizations/`). Edit it and reload
+the page.
 
 ## Local storage
 

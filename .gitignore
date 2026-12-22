@@ -120,3 +120,7 @@ obj/
 90-security/**/*.db
 90-security/**/*.db-wal
 90-security/**/*.db-shm
+
+# Local bank name and customer logos for 90-security
+90-security/bank.json
+90-security/customizations/
