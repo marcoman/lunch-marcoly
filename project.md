@@ -183,6 +183,11 @@ lunch-marcoly/
 │   ├── 805-rollback-and-fix/     # Stub
 │   ├── 806-cleanup/              # Stub
 │   └── 807-capstone/             # Stub
+├── 90-security/                 # ResilienceBank cyber-resilience series (901–903, stubs)
+│   ├── README.md · application.md
+│   ├── 901-base/                 # Built (Python :8910): mock bank, no LaunchDarkly
+│   ├── 902-mitigation/           # Stub: operating modes, segments, safety floor; Python :8920
+│   └── 903-zero-day/             # Stub: Release Autopilot remediation over 902
 ├── 99-use-cases/              # Focused LaunchDarkly use-case examples
 │   ├── README.md
 │   ├── 01-abcd-test/          # A-B-C-D test on navigation count label

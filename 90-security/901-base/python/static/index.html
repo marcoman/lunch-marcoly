@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ResilienceBank — 901-base (No LaunchDarkly)</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%3E%3Cpath%20d%3D%22M%202.6%201.4%20L%202.6%2010.6%20M%202.6%202%20L%209.6%202%20L%208.1%204.3%20L%209.6%206.6%20L%202.6%206.6%22%20fill%3D%22none%22%20stroke%3D%22%233d8fd1%22%20stroke-width%3D%221.3%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+</head>
+<body>
+  <div id="shell">
+    <main id="workspace">
+      <header class="topbar">
+        <div class="brand">
+          <img id="brand-icon" class="brand-icon hidden" alt="">
+          <div>
+            <h1 id="brand-name">ResilienceBank</h1>
+            <div class="brand-sub">Cyber Resilience Operations Console</div>
+            <div class="app-banner">901-base[python] · <span id="brand-accounts">—</span></div>
+          </div>
+        </div>
+        <div class="disclaimer-pill" title="All data, events, and CVEs are synthetic. LaunchDarkly is not a security product.">
+          Synthetic demo · Not a security product
+        </div>
+      </header>
+
+      <!-- Panel 1: Combined Operating Mode + Security Posture (fixed-height row, no layout jump) -->
+      <div class="top-status-row">
+        <section id="status-hero" class="panel hero mode-normal" aria-label="Operating Status">
+          <div class="hero-top">
+            <div>
+              <div class="hero-label">OPERATING MODE · STRICTEST SERVICE</div>
+              <div id="hero-mode" class="hero-mode">NORMAL</div>
+              <div id="hero-reason" class="hero-reason">All service flags serve normal</div>
+            </div>
+            <span id="threat-badge" class="pill pill-green">SCAN</span>
+          </div>
+          <div class="hero-meta">
+            <div class="meta-row">
+              <span class="meta-k">Flag Source</span>
+              <span>simulated (no SDK)</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-k">Emergency Stop</span>
+              <span id="estop-val">released</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-k">Transfer Limit</span>
+              <span id="limit-val">$1,000</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-k">Idle Timeout</span>
+              <span id="timeout-val">30m</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="posture-card" class="panel posture posture-ok" aria-label="Security Posture">
+          <div class="posture-head">
+            <div>
+              <div class="hero-label">SECURITY POSTURE</div>
+              <div id="posture-status" class="hero-mode">CLEAR</div>
+            </div>
+            <span id="posture-pill" class="pill pill-green">SCANNING</span>
+          </div>
+          <div id="posture-title" class="posture-title">No applicable vulnerabilities in our SBOM</div>
+          <div id="posture-detail" class="posture-detail">HarborScan SCA (fictional) — monitoring external advisories</div>
+          <div id="posture-sub" class="posture-sub">Threats seen externally do not apply to this software.</div>
+        </section>
+      </div>
+
+      <!-- Panel 2: Incident Control Pipeline (full-width centerpiece) -->
+      <section class="panel pipeline-panel" aria-label="Incident Control">
+        <div class="panel-head">
+          <h2>Incident Control Pipeline</h2>
+          <span class="muted">Only the next legal step is enabled · local simulator</span>
+        </div>
+        <ol id="pipeline" class="pipeline" aria-label="Incident pipeline"></ol>
+        <p class="pipeline-pointer muted">Drive the pipeline from the <strong>Controls</strong> tab in the LaunchDarkly · lab drawer →</p>
+      </section>
+
+      <!-- Panel 3: Application Health (compact single-row strip, collapsible) -->
+      <section class="panel collapsible" data-panel="health" aria-label="Application Health">
+        <div class="panel-head">
+          <button type="button" class="collapse-btn" data-target="health" aria-expanded="true">
+            <span class="chevron" aria-hidden="true">▾</span>
+            <h2>Application Health</h2>
+          </button>
+          <span id="window-label" class="muted">Trailing 60s</span>
+        </div>
+        <div class="panel-body">
+          <div class="metric-grid metric-grid-row">
+            <div class="metric-card">
+              <div class="metric-k">Tx Success</div>
+              <div id="m-success" class="metric-v">100.0%</div>
+              <div id="t-success" class="metric-tag"></div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-k">P95 Latency</div>
+              <div id="m-p95" class="metric-v">0 ms</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-k">Error Rate</div>
+              <div id="m-error" class="metric-v">0.0%</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-k">AI Completion</div>
+              <div id="m-ai" class="metric-v">100.0%</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-k">Restricted Tx</div>
+              <div id="m-restricted" class="metric-v">0.0%</div>
+              <div id="t-restricted" class="metric-tag"></div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-k">MFA Challenges</div>
+              <div id="m-mfa" class="metric-v">0.0%</div>
+              <div id="t-mfa" class="metric-tag"></div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-k">Independent Audit</div>
+              <div id="m-audit" class="metric-v">0</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 4: Service Architecture & Status (collapsible, Diagram / Cards / Both) -->
+      <section class="panel collapsible" data-panel="services" aria-label="Service Architecture and Status">
+        <div class="panel-head">
+          <button type="button" class="collapse-btn" data-target="services" aria-expanded="true">
+            <span class="chevron" aria-hidden="true">▾</span>
+            <h2>Services &amp; Architecture</h2>
+          </button>
+          <div class="panel-tools">
+            <span class="muted">Click any service to filter the feed</span>
+            <div class="seg-group" role="group" aria-label="Services view">
+              <button type="button" class="view-btn active" data-svc-view="diagram">Diagram</button>
+              <button type="button" class="view-btn" data-svc-view="cards">Cards</button>
+              <button type="button" class="view-btn" data-svc-view="both">Both</button>
+            </div>
+            <div class="seg-group" role="group" aria-label="Diagram size">
+              <button type="button" class="scale-btn" data-topo-scale="s">S</button>
+              <button type="button" class="scale-btn active" data-topo-scale="m">M</button>
+              <button type="button" class="scale-btn" data-topo-scale="l">L</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="topology-wrap" class="topology-wrap">
+            <svg id="service-topology" class="topology-svg" viewBox="0 -6 840 190" role="img" aria-label="ResilienceBank service architecture diagram"></svg>
+            <div class="topology-legend">
+              <span class="leg-item"><i class="leg-swatch leg-ok"></i>Normal</span>
+              <span class="leg-item"><i class="leg-swatch leg-warn"></i>Gated / MFA</span>
+              <span class="leg-item"><i class="leg-swatch leg-diode"></i>One-way diode (▷|) · points where data can flow</span>
+              <span class="leg-item">◁▷ Two-way</span>
+              <span class="leg-item"><i class="leg-swatch leg-cut"></i>Disabled / Fallback (✕)</span>
+              <span class="leg-item"><i class="leg-swatch leg-vuln"></i>Vulnerable dep</span>
+              <span class="leg-item"><i class="leg-swatch leg-ok"></i>Independent audit (✓ normal · shield when protected)</span>
+            </div>
+          </div>
+          <div id="service-strip" class="service-strip hidden"></div>
+        </div>
+      </section>
+
+      <!-- Panel 5: Unified Live Activity Feed (collapsible, Short / Med / Tall) -->
+      <section class="panel feed-panel collapsible" data-panel="feed" aria-label="Live Activity Feed">
+        <div class="panel-head">
+          <button type="button" class="collapse-btn" data-target="feed" aria-expanded="true">
+            <span class="chevron" aria-hidden="true">▾</span>
+            <h2>Live Activity Feed</h2>
+          </button>
+          <span id="feed-sample" class="muted">Sampled customers</span>
+          <div class="panel-tools">
+            <div class="seg-group" role="group" aria-label="Feed height">
+              <button type="button" class="height-btn" data-feed-size="short">Short</button>
+              <button type="button" class="height-btn active" data-feed-size="med">Med</button>
+              <button type="button" class="height-btn" data-feed-size="tall">Tall</button>
+            </div>
+            <label class="cohort-toggle">
+              <input id="chk-elevated" type="checkbox">
+              <strong>Large / VIP only</strong>
+            </label>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="filter-bar" class="filter-bar" role="tablist" aria-label="Service filters">
+            <button type="button" class="filter-pill active" data-service="ALL">All</button>
+            <button type="button" class="filter-pill" data-service="AUTH">AUTH</button>
+            <button type="button" class="filter-pill" data-service="XFER">XFER</button>
+            <button type="button" class="filter-pill" data-service="ACCT">ACCT</button>
+            <button type="button" class="filter-pill" data-service="RPT">RPT</button>
+            <button type="button" class="filter-pill" data-service="AI">AI</button>
+            <button type="button" class="filter-pill" data-service="LOG">LOG</button>
+            <button type="button" class="filter-pill" data-service="AUDIT">AUDIT</button>
+            <button type="button" class="filter-pill" data-service="SEC">SEC</button>
+          </div>
+          <div id="event-feed" class="event-feed size-med"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right-hand LaunchDarkly · lab drawer -->
+    <aside class="ld-rail" aria-label="LaunchDarkly lab drawer">
+      <div class="ld-rail-resize" role="separator" aria-orientation="vertical" tabindex="0" title="Drag to resize"></div>
+      <div class="ld-rail-header">
+        <h2>LaunchDarkly · lab</h2>
+      </div>
+      <div class="ld-tabs" role="tablist">
+        <button type="button" class="ld-tab active" data-tab="controls" role="tab" aria-selected="true">Controls</button>
+        <button type="button" class="ld-tab" data-tab="policy" role="tab" aria-selected="false">Policy seam</button>
+        <button type="button" class="ld-tab" data-tab="context" role="tab" aria-selected="false">Context</button>
+        <button type="button" class="ld-tab" data-tab="about" role="tab" aria-selected="false">About</button>
+      </div>
+      <div class="ld-rail-body">
+        <section id="tab-controls" class="ld-section active">
+          <div id="narration-box" class="narration-box tone-ok" aria-live="polite">
+            <div class="narration-k">NOW</div>
+            <p id="narration-text" class="narration-text">All systems are normal. External threats are scanned continuously, but none apply to our software.</p>
+          </div>
+          <div class="block-title">Incident pipeline</div>
+          <p class="ld-about-p muted">Only the next legal step is enabled. Clear keeps the event history. Reset wipes it.</p>
+          <div class="ctl-grid">
+            <button id="btn-detect" type="button" class="btn-warn" disabled>Vulnerability detected</button>
+            <button id="btn-decide" type="button" disabled>Open decision</button>
+            <button id="btn-authorize" type="button" class="btn-warn" disabled>Authorize degraded mode</button>
+            <button id="btn-automate" type="button" class="btn-ok" disabled>Automated reaction</button>
+            <button id="btn-recover" type="button" class="btn-ok" disabled>Begin recovery</button>
+            <button id="btn-clear" type="button" disabled title="Returns to SCAN and keeps the event history">Clear threat signal</button>
+          </div>
+          <div id="ramp-box" class="ramp-box">
+            <div class="ramp-head">
+              <strong>Recovery rollout</strong>
+              <span id="ramp-note" class="muted">idle</span>
+            </div>
+            <div id="ramp-chips" class="ramp-chips"></div>
+          </div>
+          <div class="block-title">Service flags · simulated</div>
+          <p class="ld-about-p muted">Local values here. In <code>902</code> these are LaunchDarkly flags. The pipeline changes them too, and the last change wins.</p>
+          <div id="estop-row" class="estop-row">
+            <div>
+              <code>emergency-stop</code>
+              <div class="muted">Prerequisite of every service flag</div>
+            </div>
+            <button id="btn-estop" type="button" aria-pressed="false">Engage</button>
+          </div>
+          <div id="flag-rows"></div>
+          <div class="block-title">Synthetic traffic</div>
+          <div class="seg-group" role="group" aria-label="Traffic rate">
+            <button type="button" class="rate-btn" data-rate="30">30/m</button>
+            <button type="button" class="rate-btn active" data-rate="60">60/m</button>
+            <button type="button" class="rate-btn" data-rate="120">120/m</button>
+            <button type="button" id="btn-pause">Pause</button>
+          </div>
+          <div class="block-title">Reset</div>
+          <button type="button" id="btn-reset" class="btn-reset" title="Wipes SQLite and starts fresh">Reset demo (wipe SQLite)</button>
+        </section>
+
+        <section id="tab-policy" class="ld-section">
+          <div class="block-title">No LaunchDarkly SDK in 901-base</div>
+          <p class="ld-about-p">
+            <code>policy_engine.py</code> is the runtime seam. It keeps one simulated flag per
+            service in memory. In <code>902-mitigation</code>, <code>evaluate_flag</code> and
+            <code>_evaluate_transfer_limit</code> call LaunchDarkly instead.
+          </p>
+          <div class="block-title">Flag insertion sites</div>
+          <div class="seam-card">
+            <strong>&lt;service&gt;-service-mode</strong> × 6
+            <div class="muted">String variations: <code>normal</code>, <code>degraded</code>, <code>emergency</code></div>
+            <pre id="seam-flags" class="code-box"></pre>
+          </div>
+          <div class="seam-card">
+            <strong>emergency-stop</strong>
+            <div class="muted">Boolean prerequisite. While it is engaged, each service flag serves its off variation, <code>emergency</code>.</div>
+            <a href="https://launchdarkly.com/docs/home/flags/prereqs" target="_blank" rel="noopener">Flag prerequisites</a>
+          </div>
+          <div class="seam-card">
+            <strong>transfer-approval-limit</strong>
+            <div class="muted">Currently hardcoded: <code id="seam-limit">$1,000</code> (targets <code>large-customers</code> in 902)</div>
+          </div>
+          <div class="seam-card">
+            <strong>Local safety floor</strong>
+            <div class="muted">Code only, no button. A lost LaunchDarkly connection can never loosen a restriction below it.</div>
+          </div>
+          <div class="block-title">AI stub posture (Phase 2b)</div>
+          <pre id="ai-config-box" class="code-box"></pre>
+          <div class="block-title">Effective capability matrix</div>
+          <div id="cap-matrix" class="cap-matrix"></div>
+        </section>
+
+        <section id="tab-context" class="ld-section">
+          <div class="block-title">Latest synthetic customer context</div>
+          <p class="ld-about-p">
+            Every simulated event carries this <code>customer</code> context.
+            <code>902-mitigation</code> sends it to LaunchDarkly so the
+            <code>large-customers</code> segment and transfer limits evaluate per customer.
+          </p>
+          <pre id="context-box" class="code-box">Waiting for activity…</pre>
+          <div class="block-title">Recent transactions (SQLite)</div>
+          <div id="tx-mini" class="tx-mini"></div>
+        </section>
+
+        <section id="tab-about" class="ld-section">
+          <div class="block-title">What this example is</div>
+          <p class="ld-about-p">
+            <strong>901-base</strong> is the standalone mock for <strong>ResilienceBank</strong>,
+            a simulated multi-service financial environment with <strong>no LaunchDarkly SDK</strong>.
+            It establishes synthetic traffic across authentication, transfers, balances, reporting,
+            stubbed AI analysis, optional diagnostic logging, and an independent audit trail.
+          </p>
+          <p class="ld-about-p">
+            <strong>Disclaimer:</strong> LaunchDarkly is <strong>not</strong> a security product,
+            scanner, or firewall. All customers, balances, transactions, and CVEs here are synthetic.
+          </p>
+          <div class="block-title">Steps to try</div>
+          <ol class="ld-about-p">
+            <li>Watch <strong>SCAN</strong> pulse. The feed shows HarborScan findings that are <em>not</em> in our software.</li>
+            <li>In the <strong>Controls</strong> tab, click <strong>Vulnerability detected</strong>. The fictional <code>DEMO-CVE-2026-0042</code> is in our SBOM. Operations stay normal. Detection is not active exploitation.</li>
+            <li>Click <strong>Open decision</strong>, then either <strong>Authorize degraded mode</strong> (a person) or <strong>Automated reaction</strong> (simulated here; a LaunchDarkly flag in 902).</li>
+            <li>Automated reaction changes flags in three steps, five seconds apart: LOG, then AUTH, then XFER, ACCT, RPT, and AI. AUDIT has no flag and never changes. Filter the feed to <strong>SEC</strong> to follow along.</li>
+            <li>Click <strong>Begin recovery</strong>, then advance. AUTH and XFER each roll out to 5, 10, 20, 50, then 100% of customers over about 20 seconds. The last stage announces a <strong>PATCHED</strong> logger and takes about 10. An error rate above 10% rolls the stage back.</li>
+            <li>Set any <strong>service flag</strong> by hand for a one-off, or engage <strong>emergency-stop</strong> to send every service to emergency.</li>
+            <li><strong>Clear threat signal</strong> returns to SCAN and keeps the log. <strong>Reset</strong> wipes it. Both return every flag to normal.</li>
+          </ol>
+          <div class="block-title">Next step</div>
+          <p class="ld-about-p">
+            Move to <code>902-mitigation</code> to replace the simulated flags in
+            <code>policy_engine.py</code> with live LaunchDarkly flags and the
+            <code>large-customers</code> segment.
+          </p>
+          <p class="ld-about-p">
+            <a href="https://launchdarkly.com/docs/home/flags" target="_blank" rel="noopener">LaunchDarkly Feature Flags documentation</a>
+          </p>
+        </section>
+      </div>
+    </aside>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

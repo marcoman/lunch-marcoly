@@ -1,25 +1,25 @@
 {
-  "updated_at": "2026-10-20T23:19:18+00:00",
+  "updated_at": "2026-12-15T20:28:48+00:00",
   "tickers": {
     "NVDA": {
       "name": "NVDA",
       "stories": [
         {
-          "title": "SpaceX Crushes Q3 with Some Help From Musk",
+          "title": "Nvidia Dips Below $120 as Polymarket’s ‘AI Bubble Burst’ Odds Hit 86%",
           "publisher": "Yahoo",
-          "published": "2026-10-20T17:32:39-04:00",
-          "link": "https://finnhub.io/api/news?id=671e31bda042a32f2c18bc99c14a3961fcd5257bf224c2c4722811f77330ed8b",
-          "uuid": "143032056"
+          "published": "2026-12-15T14:30:07-05:00",
+          "link": "https://finnhub.io/api/news?id=a91cd207185efa6d6230d6482f54a7fd66a3d460296541d1287420b224709b26",
+          "uuid": "144625698"
         },
         {
-          "title": "Major gold holder backs NVIDIA challenger",
+          "title": "Update: US Equity Indexes Drop as Financials Hit Bear Market Amid Hotter Core Producer Prices, Nvidia Weighs",
           "publisher": "Yahoo",
-          "published": "2026-10-20T17:28:00-04:00",
-          "link": "https://finnhub.io/api/news?id=051c6dd9f8f62ceba74591218953033eb7b944ec3cc7cbeac9777e83d0458be7",
-          "uuid": "143032057"
+          "published": "2026-12-15T14:27:25-05:00",
+          "link": "https://finnhub.io/api/news?id=3e95c2b757b2c91d756134f208b31924f6ac2ba65958313c82c2f73a3dda6c3e",
+          "uuid": "144625699"
         }
       ],
-      "cached_at": "2026-10-20T23:19:18+00:00"
+      "cached_at": "2026-12-15T20:28:48+00:00"
     },
     "RKLB": {
       "name": "Rocket Lab Corporation",
@@ -43,21 +43,21 @@
       "name": "SPCX",
       "stories": [
         {
-          "title": "Dow Jones Futures Rise; SpaceX Crushes Views, Eyes Tesla Merger; Supermicro Reports Blowout Sales",
+          "title": "SpaceX Secures Starlink Operating License in Syria",
           "publisher": "Yahoo",
-          "published": "2026-10-20T18:06:22-04:00",
-          "link": "https://finnhub.io/api/news?id=db917cb5240a9ff8ca7a04415bcc3eebceb2030c8e6dfbeab45a09f65f705f82",
-          "uuid": "143032377"
+          "published": "2026-12-15T14:55:49-05:00",
+          "link": "https://finnhub.io/api/news?id=2d059350fc7729f8356057e677b749ed1840920b1e31e5e971d98401e8d432c0",
+          "uuid": "144626030"
         },
         {
-          "title": "SpaceX-Tesla merger? Musk speaks on 'tap-dancing through a minefield'",
+          "title": "Wells Fargo sends clear message to SpaceX stock investors",
           "publisher": "Yahoo",
-          "published": "2026-10-20T17:57:18-04:00",
-          "link": "https://finnhub.io/api/news?id=66509a6bac90fcb81bf82a4290be052d477a0ba1fe1edcbadc4676ddfa476745",
-          "uuid": "143032125"
+          "published": "2026-12-15T14:00:45-05:00",
+          "link": "https://finnhub.io/api/news?id=3ce38a2269672eaf20ed4ff0c6e1ca1fa308192452b9433f1d429652666a0fd9",
+          "uuid": "144625746"
         }
       ],
-      "cached_at": "2026-10-20T23:19:18+00:00"
+      "cached_at": "2026-12-15T20:28:48+00:00"
     }
   },
   "last_pair": {

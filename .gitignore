@@ -114,3 +114,9 @@ obj/
 01-reference-agent/node/stories_cache.json
 01-reference-agent/java/stories_cache.json
 01-reference-agent/java-console/stories_cache.json
+
+# Local SQLite database for 90-security (ResilienceBank)
+90-security/**/data/
+90-security/**/*.db
+90-security/**/*.db-wal
+90-security/**/*.db-shm
