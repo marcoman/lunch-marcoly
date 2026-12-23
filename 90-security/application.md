@@ -27,6 +27,11 @@ presenter can demonstrate two ideas:
 - **Offline deterministic reset:** the presenter can always reset synthetic
   state locally, even if LaunchDarkly or an LLM provider is unreachable.
 
+**Python only:** the rest of this repository often repeats an example in several
+languages. This series does not. Its subject is how to handle a specific
+operational problem, not how each SDK is called, so there is one Python
+application and no language variations are planned.
+
 ---
 
 ## 2. Simulated services
@@ -112,10 +117,11 @@ attributes so vigilance visibly concentrates on higher-risk cohorts.
 | Key | Kind | Variations / default | Purpose |
 |-----|------|----------------------|---------|
 | `auth-service-mode`, `xfer-service-mode`, `acct-service-mode`, `rpt-service-mode`, `ai-service-mode`, `log-service-mode` | String | `normal`, `degraded`, `emergency`; off variation `emergency` | Per-service posture. `log-service-mode` is the Demo B kill switch |
-| `emergency-stop` | Boolean | `false` | Prerequisite of every service flag |
+| `bank-operations-enabled` | Boolean | `true` | Prerequisite of every service flag. Turning it **off** is the emergency stop |
 | `transfer-approval-limit` | Number | e.g. `1000` (normal) / `500` (tightened) | Company-defined high-value threshold; targetable by `large-customers` segment |
 
-Each service flag requires `emergency-stop` to be `false`. A failed
+Each service flag requires `bank-operations-enabled` to be `true`. A prerequisite
+flag that is off always counts as unmet, which is why off means stop. An unmet
 prerequisite serves the **off variation**, so that must be `emergency`. See
 [flag prerequisites](https://launchdarkly.com/docs/home/flags/prereqs).
 
@@ -130,7 +136,7 @@ flag.
 |-------|----------|------|
 | 1 | `ACCT`, `AUDIT` | None. Confirms they held |
 | 2 | `AUTH` | 5/10/20/50/100% over about 20 seconds |
-| 3 | `XFER` | 5/10/20/50/100% over about 20 seconds |
+| 3 | `XFER` | `901`: 5/10/20/50/100% over about 20 seconds. `902`: a LaunchDarkly progressive rollout, 25/50/100%, one minute each |
 | 4 | `ACCT`, `RPT`, `AI`, `LOG` | 5/10/20/50/100% over about 10 seconds, then `SCAN` |
 
 Stage 4 opens with a **PATCHED** signal: `demo_logger@1.4.2` becomes
@@ -140,11 +146,15 @@ version. The next detection starts over on `1.4.2`.
 
 Each customer has a fixed bucket, so a restored customer stays restored as the
 percentage grows. With 20 sample customers, 20% is exactly four. LaunchDarkly
-hashes the context key instead, so real percentages are approximate.
+hashes the context key instead, so real percentages are approximate. `902` uses
+200 sample customers, so that 5% reliably finds somebody.
 
-The guardrail runs before each increase. A trailing-60-second error rate above
-10% (with at least 20 transactions), or an engaged `emergency-stop`, rolls the
-stage back. That check is what makes this a guarded rollout and not only a
+The guardrail runs before each increase. More than 10% of
+transfers failing in the last 60 seconds (with at least 20 transfers), or an engaged emergency stop, rolls the
+stage back. Below 20 transfers the page says
+"collecting data" and not "passing". Balance lookups are left out, because they
+never fail and would hide failing transfers. Traffic rises to 120 events a minute
+during recovery, so there is enough to judge. That check is what makes this a guarded rollout and not only a
 progressive one.
 
 *(Optional later addition: Agent Management config `transaction-analysis-agent`
@@ -159,7 +169,7 @@ real vendors or colliding with real CVE numbers, the logger incident emits an
 explicit synthetic lineage:
 
 1. **SBOM inventory:** `CycloneDX` manifest lists `demo_logger@1.4.2`.
-2. **Fictional SCA alert:** **HarborScan SCA** flags `demo_logger@1.4.2`.
+2. **Fictional SCA alert:** **UberSoftSec SCA** flags `demo_logger@1.4.2`.
 3. **Fictional advisory:** **`DEMO-CVE-2026-0042`** (**CVSS 9.8 Critical**,
    fictional) — unsafe diagnostic log interpolation.
 4. **Incident policy recommendation:** set `log-service-mode` to
@@ -184,7 +194,7 @@ right (splitter optional, **About** tab required).
    event rate, and last state transition.
 3. **Incident Control:** a five-stage pipeline under button control —
    `SCAN` (pulsing; most scanner findings do not apply) → `Vulnerability
-   detected` (in our SBOM, not active exploitation) → `Awaiting decision` →
+   detected` (in our SBOM, not active exploitation) → `Triage` →
    `Mitigating` (person authorizes degraded mode, or an automated reaction
    fires) → `Recovering`, then back to `SCAN`. `Clear threat signal` returns
    to `SCAN` and keeps the log. `Reset` wipes it. Traffic rate defaults to
@@ -202,7 +212,7 @@ right (splitter optional, **About** tab required).
 | Status | Meaning |
 |--------|---------|
 | `CLEAR` | No finding applies to our software |
-| `CRITICAL` | A finding applies. No decision has been made |
+| `CRITICAL` | A finding applies. No response has been chosen |
 | `EXPOSED` | Services are degraded or recovering, but `LOG` still runs the vulnerable version |
 | `PROTECTED` | `LOG` no longer uses the vulnerable version |
 | `RECOVERING` | Services are ramping back while `LOG` stays contained |
@@ -250,15 +260,14 @@ turning into noise:
 | `GET /api/state` | Bank branding, derived operating mode, each service flag with its evaluation reason, emergency stop, reaction and ramp progress, transfer limit, threat state, active SCA advisory, recovery stage, per-service summaries |
 | `GET /api/metrics` | Rolling health metrics (baseline vs current), recent filtered events (`?service=...&cohort=...`), recent transactions |
 | `POST /api/pipeline/detect` | SCAN → vulnerability detected. The fictional CVE is in our SBOM. Operations stay `normal`. Not active exploitation |
-| `POST /api/pipeline/open-decision` | Vulnerability detected → awaiting a person or an automated reaction |
-| `POST /api/pipeline/authorize` | Awaiting → mitigating. Sets every service flag except `LOG` to `degraded` |
-| `POST /api/pipeline/automate` | Awaiting → mitigating. Three steps, 5 seconds apart: `LOG`, then `AUTH`, then `XFER`, `ACCT`, `RPT`, `AI` |
+| `POST /api/pipeline/triage` | Vulnerability detected → triage, where a person or an automated reaction responds |
+| `POST /api/pipeline/authorize` | Triage → mitigating. Sets every service flag except `LOG` to `degraded` |
+| `POST /api/pipeline/automate` | Triage → mitigating. Three steps, 5 seconds apart: `LOG`, then `AUTH`, then `XFER`, `ACCT`, `RPT`, `AI` |
 | `POST /api/pipeline/recover` | Starts recovery, advances one stage, or retries a rolled-back stage. Refused while a reaction or ramp is running |
 | `POST /api/incident/clear` | Stand down from any stage back to SCAN. Cancels timed steps and returns every flag to `normal`. Keeps the event history |
 | `POST /api/flags` | One-off change: `{"service": "AUTH", "variation": "degraded"}`. The last write wins |
 | `POST /api/flags/emergency-stop` | `{"engaged": true}` or `false` |
 | `GET /brand/icon` | The icon named in `bank.json` |
-| `POST /api/mode` | *(902 only)* Human-approved helper to patch a LaunchDarkly flag via REST when `LD_API_ACCESS_TOKEN` is configured |
 | `GET /api/recovery/summary` | Measured SQLite summary: incident duration, events processed, restricted count, error-rate delta, recovery stages completed |
 | `POST /api/reset` | Deterministic local reset (clears SQLite tables, incident state, flags, and counters; works offline) |
 
@@ -280,9 +289,9 @@ turning into noise:
    for approval; `Large/VIP` traffic shows elevated logging/alerts; metrics
    stabilize.
 4. **Controlled recovery:** click `Begin recovery`, then advance. Each stage
-   ramps 5/10/20/50/100% (a guarded rollout in LaunchDarkly). Review the
+   raises real percentage rollouts. `XFER` is a LaunchDarkly progressive rollout. Review the
    SQLite-backed recovery summary.
-5. **Optional Emergency Containment:** engage `emergency-stop`, freezing transfers and new accounts while balances and
+5. **Optional Emergency Containment:** engage the emergency stop, freezing transfers and new accounts while balances and
    `AUDIT` remain active.
 
 ### Demo B — Zero-day containment and remediation (`902` + `903-zero-day`)
@@ -290,7 +299,7 @@ turning into noise:
 1. **Normal logging:** `demo_logger@1.4.2` writes optional diagnostic logs;
    `audit_logger` writes independently.
 2. **Advisory arrives:** click `Vulnerability detected`. The posture card shows
-   `CycloneDX SBOM → HarborScan SCA → DEMO-CVE-2026-0042 (CVSS 9.8)`.
+   `CycloneDX SBOM → UberSoftSec SCA → DEMO-CVE-2026-0042 (CVSS 9.8)`.
 3. **Immediate containment:** set `log-service-mode = degraded`.
    `demo_logger` stops immediately; transactions and `audit_logger` continue.
 4. **Remediation PR + Release Autopilot (`903-zero-day`):** open a clean PR
@@ -306,7 +315,7 @@ turning into noise:
   synthetic `AUTH`/`XFER`/`ACCT`/`RPT`/`AI`/`AUDIT` traffic into SQLite;
   filter pills and bold/italic/colored rows render cleanly; the pipeline
   changes flags and recovery ramps; local reset restores clean baseline; **About** tab present.
-- **`902-mitigation` (`:8920`):** changing a service flag, `emergency-stop`, or
+- **`902-mitigation` (`:8920`):** changing a service flag, `bank-operations-enabled`, or
   `transfer-approval-limit` in LaunchDarkly
   updates live behavior with no restart; `large-customers` segment targets
   Large/VIP context; local safety floor overrides stale/disconnected SDK;

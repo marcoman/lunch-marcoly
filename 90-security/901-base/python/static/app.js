@@ -6,8 +6,8 @@
     elevatedOnly: false,
     paused: false,
     ratePerMin: 60,
-    svcView: "diagram",
-    feedSize: "med",
+    svcView: "both",
+    feedSize: "short",
     topoScale: "m",
     reaction: { active: false, step: 0, total: 3 },
     ramp: { active: false, status: "idle", percent: 0, services: [], steps: [] },
@@ -20,7 +20,7 @@
   };
 
   // Diagram heights in CSS pixels. M is 1.5x the original S size.
-  const TOPO_HEIGHTS = { s: 176, m: 264, l: 352 };
+  const TOPO_HEIGHTS = { s: 200, m: 300, l: 400 };
 
   async function api(path, method = "GET", body = null) {
     const opts = { method, headers: {} };
@@ -44,7 +44,9 @@
   function renderBrand(data) {
     state.accountCount = data.accountCount;
     const accounts = Number(data.accountCount).toLocaleString();
-    document.title = `${data.bankName} — 901-base (No LaunchDarkly)`;
+    document.title = `${data.bankName} — ${data.pageNote}`;
+    document.getElementById("app-name").textContent = data.app;
+    document.getElementById("flag-source").textContent = data.flagSource;
     document.getElementById("brand-name").textContent = data.bankName;
     document.getElementById("brand-accounts").textContent = `${accounts} accounts`;
     document.getElementById("feed-sample").textContent =
@@ -135,9 +137,27 @@
     btn.setAttribute("aria-pressed", String(emergencyStop));
   }
 
+  // 902 only: say what is wrong with the LaunchDarkly connection, if anything.
+  function renderConnection(connection) {
+    const box = document.getElementById("ld-connection");
+    if (!box || !connection) return;
+    const notes = [];
+    if (connection.stream === "NO_SDK_KEY") notes.push("LD_SDK_KEY is not set, so every service uses its fallback, degraded.");
+    else if (!connection.ready) notes.push("Not connected yet, so every service uses its fallback, degraded.");
+    else if (connection.stream !== "VALID") notes.push("Connection lost. The last flag values stay in force.");
+    if (!connection.canWrite) notes.push("These buttons need LD_API_ACCESS_TOKEN, LD_PROJECT_KEY, and LD_ENVIRONMENT_KEY.");
+    if (connection.missingFlags.length) notes.push(`Run rest/create-all.sh. Missing: ${connection.missingFlags.join(", ")}.`);
+    if (connection.heldLocally.length) notes.push(`Held by the local safety floor: ${connection.heldLocally.join(", ")}.`);
+    if (connection.lastProblem) notes.push(connection.lastProblem);
+    box.classList.toggle("hidden", !notes.length);
+    box.textContent = notes.join(" ");
+  }
+
   function renderRamp(ramp) {
     const chips = document.getElementById("ramp-chips");
-    if (!chips.children.length) {
+    if (chips.dataset.steps !== ramp.steps.join()) {
+      chips.dataset.steps = ramp.steps.join();
+      chips.innerHTML = "";
       ramp.steps.forEach((pct) => {
         const chip = document.createElement("span");
         chip.className = "ramp-chip";
@@ -152,9 +172,13 @@
       chip.classList.toggle("is-current", ramp.active && pct === ramp.percent);
     });
     const names = ramp.services.join(", ");
+    const check = ramp.guardrail;
+    const checkText = check.ready
+      ? `error check passing (${check.errorRate}% of ${check.transfers} transfers)`
+      : `collecting data (${check.transfers} of ${check.needed} transfers)`;
     const notes = {
       idle: "idle",
-      running: `${names} · normal for ${ramp.percent}% · guardrail passing`,
+      running: `${names} · normal for ${ramp.percent}% · ${checkText}`,
       complete: names ? `${names} · restored for everyone` : "nothing left to restore",
       rolled_back: `${names} · rolled back: ${ramp.note}`,
     };
@@ -172,6 +196,7 @@
     state.rollouts = Object.fromEntries(data.flags.map((flag) => [flag.service, flag.rolloutPercent]));
     renderBrand(data);
     renderFlags(data.flags, pol.emergencyStop);
+    renderConnection(data.launchDarkly);
     renderRamp(data.ramp);
     // Point the room at SEC while the automated reaction plays out.
     document
@@ -184,7 +209,12 @@
     document.getElementById("hero-mode").textContent = pol.effectiveMode.toUpperCase();
     document.getElementById("hero-reason").textContent = pol.reason;
     document.getElementById("estop-val").textContent = pol.emergencyStop ? "ENGAGED" : "released";
-    document.getElementById("limit-val").textContent = `$${Number(pol.transferLimit).toLocaleString()}`;
+    const limit = `$${Number(pol.transferLimit).toLocaleString()}`;
+    const largeLimit = data.transferLimitLarge;
+    document.getElementById("limit-val").textContent =
+      largeLimit != null && largeLimit !== pol.transferLimit
+        ? `${limit} · large $${Number(largeLimit).toLocaleString()}`
+        : limit;
     document.getElementById("timeout-val").textContent = `${pol.sessionTimeoutMin}m`;
 
     const threat = document.getElementById("threat-badge");
@@ -192,16 +222,17 @@
     const threatClass = {
       SCAN: "pill-green",
       VULNERABILITY: "pill-red",
-      DECISION: "pill-amber",
+      TRIAGE: "pill-amber",
       MITIGATING: "pill-amber",
       RECOVERING: "pill-amber",
     };
     threat.className = "pill " + (threatClass[inc.threatLevel] || "pill-green");
     renderPipeline(inc);
-    renderNarration(inc, pol, state.reaction);
+    renderNarration(inc, pol, state.reaction, data.launchDarklyWired);
 
     // Fixed-height Security Posture card (replaces popping banners; zero layout jump)
-    renderPosture(inc, pol, data.lastScanNotice);
+    renderPosture(inc, pol, data.lastScanNotice, data.scanner);
+    renderFlagTree(data.flagTree);
 
     // Sync traffic buttons
     state.paused = Boolean(data.traffic.paused);
@@ -388,7 +419,9 @@
     PATCHED: ["posture-ok", "pill-green"],
   };
 
-  function renderPosture(inc, pol, scanNotice) {
+  function renderPosture(inc, pol, scanNotice, scanner) {
+    document.getElementById("posture-tool").textContent =
+      `${scanner.name} (fictional) · ${scanner.methods.join(" · ")}`;
     const pill = document.getElementById("posture-pill");
     const title = document.getElementById("posture-title");
     const detail = document.getElementById("posture-detail");
@@ -404,7 +437,7 @@
       title.textContent = inc.recoveryCurrentStage;
       detail.textContent = inc.advisory
         ? `${inc.advisory.cve} (${inc.advisory.package}) · logging=${pol.loggingImplementation}`
-        : `${inc.patchedPackage} · DEMO-CVE-2026-0042 no longer applies`;
+        : `${inc.patchedPackage} in ${inc.patchedImage} · finding closed`;
       if (!sub.dataset.hasSummary) {
         sub.textContent = "Rolling services back to normal one stage at a time.";
       }
@@ -415,7 +448,7 @@
     if (inc.advisory) {
       pill.textContent = `CVSS ${inc.advisory.cvss} ${inc.advisory.severity}`;
       title.textContent = `${inc.advisory.cve} — ${inc.advisory.package}`;
-      detail.textContent = `${inc.advisory.sbomFormat} -> ${inc.advisory.scanner} -> ${inc.advisory.package}`;
+      detail.textContent = `SCA match in ${inc.advisory.image} · ${inc.advisory.region} · ${inc.advisory.cluster}`;
       sub.textContent = {
         CRITICAL: "Detected in our software. Not under active exploitation.",
         EXPOSED: "Other services are degraded, but LOG still runs the vulnerable version.",
@@ -429,11 +462,35 @@
     title.textContent = "No applicable vulnerabilities in our SBOM";
     detail.textContent = scanNotice
       ? `Notice: ${scanNotice.cve} (${scanNotice.package}) — ${scanNotice.reason}`
-      : "HarborScan SCA (fictional) — monitoring external advisories";
+      : "Monitoring external advisories";
     sub.textContent = "External threats scanned continuously; none match this software.";
   }
 
-  function renderNarration(inc, pol, reaction) {
+  // The longer explanation of each step, opened with the "i" button.
+  const STEP_NOTES = {
+    scan:
+      "Every service flag serves normal. The scanner keeps finding vulnerabilities elsewhere, and none of them are in our software. AUDIT has no flag, so nothing here can turn it off.",
+    detected:
+      "The scanner matched demo_logger in our own SBOM. No flag has changed: finding a vulnerability is not the same as being attacked. Next, someone decides how to respond.",
+    triage:
+      "Two ways to respond. Authorize degraded mode is a person's decision. It changes five services at once and leaves LOG alone. Automated reaction changes all six in three steps, and starts by cutting off the vulnerable logger.",
+    mitigating:
+      "The bank stays open. AUTH asks for step-up MFA, XFER sends large transfers for approval, ACCT and AI are read-only, and RPT serves summaries. No pod restarted, because these are flag changes and not a deployment.",
+    recovering0:
+      "Nothing changes in this step. It confirms that balances and the audit trail stayed available. Traffic speeds up from here, so the error check has enough transfers to judge.",
+    recovering1:
+      "AUTH returns to 5, 10, 20, 50, then 100% of customers in about 20 seconds. A restored customer stays restored. If more than 10% of transfers fail, everyone goes back to degraded.",
+    recovering2:
+      "XFER moves the money, so watch Restricted Tx fall as customers return to normal. If more than 10% of transfers fail, everyone goes back to degraded.",
+    xferNative:
+      "XFER moves the money, so LaunchDarkly runs this one as a progressive rollout: 25, 50, then 100%, about a minute each. LaunchDarkly keeps the schedule. This app watches failed transfers and rolls back above 10%.",
+    recovering3:
+      "LOG returns only after the patched image is deployed. That is the one step that restarts pods. ACCT, RPT, and AI return with it, and then scanning resumes.",
+    stop:
+      "One flag, bank-operations-enabled, is off. It is the prerequisite of every service flag, so each one serves emergency while its own setting stays the same. Release it, and each service returns to that setting.",
+  };
+
+  function renderNarration(inc, pol, reaction, wired) {
     const box = document.getElementById("narration-box");
     const text = document.getElementById("narration-text");
     if (!box || !text) return;
@@ -453,10 +510,10 @@
       tone = "tone-vuln";
       msg =
         "We found a CVE (DEMO-CVE-2026-0042) in our own software. Operations are still normal — detection is not active exploitation.";
-    } else if (stage === "awaiting") {
+    } else if (stage === "triage") {
       tone = "tone-warn";
       msg =
-        "Decision point: an operations manager can authorize degraded mode, or an automated reaction can contain it.";
+        "Triage: an operations manager can authorize degraded mode, or an automated reaction can contain it.";
     } else if (stage === "mitigating") {
       tone = "tone-warn";
       if (reaction && reaction.active) {
@@ -479,7 +536,7 @@
       const part = `Recovery, step ${inc.recoveryStageIndex + 1} of ${inc.recoveryStageTotal}`;
       if (ramp.status === "running") {
         const patched = inc.loggerPatched ? `The logger is patched (${inc.patchedPackage}). ` : "";
-        msg = `${part}: ${patched}${names} back to normal for ${ramp.percent}% of customers. The error rate is checked before each increase.`;
+        msg = `${part}: ${patched}${names} back to normal for ${ramp.percent}% of customers. ${ramp.native ? "LaunchDarkly runs this rollout, one minute per stage." : "Failed transfers are checked before each increase."}`;
       } else if (ramp.status === "rolled_back") {
         tone = "tone-vuln";
         msg = `${part}: ${names} rolled back for every customer (${ramp.note}). Retry when it is safe.`;
@@ -495,6 +552,10 @@
 
     box.className = `narration-box ${tone}`;
     text.textContent = msg;
+
+    const step = pol.emergencyStop ? "stop" : stage === "recovering" ? `recovering${inc.recoveryStageIndex}` : stage;
+    document.getElementById("narration-more").textContent =
+      step === "recovering2" && wired ? STEP_NOTES.xferNative : STEP_NOTES[step];
   }
 
   function renderPipeline(inc) {
@@ -521,22 +582,96 @@
       }
     });
 
-    const actions = pipe.actions || {};
-    const bind = (id, enabled) => {
-      const btn = document.getElementById(id);
-      if (btn) btn.disabled = !enabled;
+    renderNextStep(pipe.actions || {});
+  }
+
+  // One button walks the whole incident. Triage is the only step with a choice,
+  // so a second button appears beside it there.
+  const STEP_LOCK_MS = 800;
+  let stepLockedUntil = 0;
+
+  function nextSteps(actions) {
+    const go = (label, path, tone) => ({ label, path, tone });
+    const wait = (label) => ({ label, path: "", tone: "" });
+    if (actions.detect) return [go("Vulnerability detected", "/api/pipeline/detect", "btn-warn")];
+    if (actions.startTriage) return [go("Start triage", "/api/pipeline/triage", "btn-warn")];
+    if (actions.authorize) {
+      return [
+        go("Authorize degraded mode", "/api/pipeline/authorize", "btn-warn"),
+        go("Automated reaction", "/api/pipeline/automate", "btn-ok"),
+      ];
+    }
+    if (state.reaction.active) return [wait(`Containing, step ${state.reaction.step} of ${state.reaction.total}`)];
+    if (state.ramp.active) return [wait(`Rolling out ${state.ramp.percent}%`)];
+    const label =
+      state.ramp.status === "rolled_back" ? "Retry rollout" : actions.beginRecovery ? "Begin recovery" : "Advance recovery";
+    return [go(label, "/api/pipeline/recover", "btn-ok")];
+  }
+
+  // A new step stays locked briefly, so a double-click cannot run two of them.
+  function lockSteps() {
+    stepLockedUntil = Date.now() + STEP_LOCK_MS;
+    document.querySelectorAll(".btn-next").forEach((btn) => { btn.disabled = true; });
+    setTimeout(unlockSteps, STEP_LOCK_MS + 20);
+  }
+
+  function unlockSteps() {
+    const locked = Date.now() < stepLockedUntil;
+    document.querySelectorAll(".btn-next").forEach((btn) => { btn.disabled = locked || !btn.dataset.path; });
+  }
+
+  function renderNextStep(actions) {
+    const steps = nextSteps(actions);
+    const main = document.getElementById("btn-next");
+    const alt = document.getElementById("btn-alt");
+    if ((main.dataset.path || "") !== steps[0].path) lockSteps();
+    [main, alt].forEach((btn, i) => {
+      const step = steps[i];
+      btn.classList.toggle("hidden", !step);
+      btn.dataset.path = step ? step.path : "";
+      btn.textContent = step ? step.label : "";
+      ["btn-warn", "btn-ok"].forEach((tone) => btn.classList.toggle(tone, Boolean(step) && step.tone === tone));
+    });
+    main.classList.toggle("is-wide", steps.length === 1);
+    document.getElementById("btn-clear").disabled = !actions.clear;
+    unlockSteps();
+  }
+
+  // 902 only: each flag's own setting beside what it really serves.
+  function renderFlagTree(tree) {
+    const box = document.getElementById("flag-tree");
+    if (!box || !tree) return;
+    const el = (tag, cls, text) => {
+      const node = document.createElement(tag);
+      node.className = cls;
+      if (text !== undefined) node.textContent = text;
+      return node;
     };
-    bind("btn-detect", actions.detect);
-    bind("btn-decide", actions.openDecision);
-    bind("btn-authorize", actions.authorize);
-    bind("btn-automate", actions.automate);
-    bind("btn-clear", actions.clear);
-    const recover = document.getElementById("btn-recover");
-    recover.disabled = !(actions.beginRecovery || actions.advanceRecovery) || state.reaction.active || state.ramp.active;
-    recover.textContent = "Begin recovery";
-    if (actions.advanceRecovery) recover.textContent = "Advance recovery";
-    if (state.ramp.active) recover.textContent = `Rolling out ${state.ramp.percent}%`;
-    if (state.ramp.status === "rolled_back") recover.textContent = "Retry rollout";
+    const why = {
+      PREREQUISITE_FAILED: "its prerequisite is off",
+      LOCAL_SAFETY_FLOOR: "held by this app's safety floor",
+      LOCAL_EMERGENCY_STOP: "stopped by this app",
+      CLIENT_NOT_READY: "not connected, using the fallback",
+      RULE_MATCH: "a targeting rule decides",
+    };
+    const root = el("div", `tree-root ${tree.on ? "is-on" : "is-off"}`);
+    root.append(el("code", "", tree.key), el("strong", "", tree.on ? "ON" : "OFF"));
+    const list = el("ul", "tree-list");
+    tree.children.forEach((flag) => {
+      const item = el("li", `tree-item serves-${flag.serving}`);
+      const values = el("div", "tree-values");
+      const setTo = el("span", "", "set to ");
+      setTo.append(el("strong", "", flag.setTo || "unknown"));
+      const serving = el("span", "", "serving ");
+      const share = flag.percent == null ? flag.serving : `normal for ${flag.percent}%`;
+      serving.append(el("strong", `tree-serving mode-${flag.serving}`, share));
+      values.append(setTo, el("span", "muted", "→"), serving);
+      item.append(el("code", "", flag.key), values);
+      if (why[flag.reason]) item.append(el("div", "tree-why", why[flag.reason]));
+      if (!flag.linked) item.append(el("div", "tree-why", `Not linked to ${tree.key}. Run rest/create-all.sh.`));
+      list.append(item);
+    });
+    box.replaceChildren(root, list);
   }
 
   const SVG_NS = "http://www.w3.org/2000/svg";
@@ -669,6 +804,28 @@
     svg.appendChild(g);
   }
 
+  // A dashed frame around everything the bank runs, with a small helm wheel.
+  function drawCluster(svg) {
+    const color = "#7f9fd0";
+    svg.appendChild(
+      svgEl("rect", {
+        x: 146, y: -10, width: 690, height: 194, rx: 10,
+        fill: "none", stroke: color, "stroke-width": 1, "stroke-dasharray": "3 4", opacity: 0.6,
+      })
+    );
+    const wheel = svgEl("g", { transform: "translate(156,-20)", stroke: color, "stroke-width": 1.2, fill: "none" });
+    wheel.appendChild(svgEl("circle", { r: 5 }));
+    for (let i = 0; i < 7; i += 1) {
+      const angle = (i * 2 * Math.PI) / 7 - Math.PI / 2;
+      wheel.appendChild(svgEl("line", { x1: 0, y1: 0, x2: 7 * Math.cos(angle), y2: 7 * Math.sin(angle) }));
+    }
+    const label = svgEl("text", {
+      x: 169, y: -16.5, fill: color, "font-size": 10, "font-weight": 700, "font-family": "ui-monospace, monospace",
+    });
+    label.textContent = "us-east-1 · bank-prod · ⬢ pods ready (simulated)";
+    svg.append(wheel, label);
+  }
+
   function renderTopology(services, effectiveMode) {
     const svg = document.getElementById("service-topology");
     if (!svg) return;
@@ -680,7 +837,7 @@
 
     const nodes = {
       CLIENT: { x: 6, y: 71, w: 122, h: 42, title: "CUSTOMERS", sub: `${Number(state.accountCount).toLocaleString()} accounts`, clickable: false, status: "ok" },
-      AUTH: { x: 164, y: 71, w: 122, h: 42, title: "AUTH", clickable: true },
+      AUTH: { x: 164, y: 71, w: 136, h: 42, title: "AUTH", clickable: true },
       ACCT: { x: 376, y: 8, w: 150, h: 36, title: "ACCT", clickable: true },
       XFER: { x: 376, y: 52, w: 150, h: 36, title: "XFER", clickable: true },
       RPT: { x: 376, y: 96, w: 150, h: 36, title: "RPT", clickable: true },
@@ -692,12 +849,14 @@
     const statusOf = (name) => (byName[name] ? byName[name].status : "ok");
     const labelOf = (name) => (byName[name] ? byName[name].edgeLabel : "");
 
+    drawCluster(svg);
+
     // Edges: Customer -> AUTH -> {ACCT, XFER, RPT, AI}
     drawEdge(svg, 128, 92, 164, 92, statusOf("AUTH"), "");
-    drawEdge(svg, 286, 82, 376, 26, statusOf("ACCT"), "", "out");
-    drawEdge(svg, 286, 88, 376, 70, statusOf("XFER"), "");
-    drawEdge(svg, 286, 96, 376, 114, statusOf("RPT"), "");
-    drawEdge(svg, 286, 102, 376, 158, statusOf("AI"), "", "in");
+    drawEdge(svg, 300, 82, 376, 26, statusOf("ACCT"), "", "out");
+    drawEdge(svg, 300, 88, 376, 70, statusOf("XFER"), "");
+    drawEdge(svg, 300, 96, 376, 114, statusOf("RPT"), "");
+    drawEdge(svg, 300, 102, 376, 158, statusOf("AI"), "", "in");
 
     // Optional diagnostic logger (XFER -> LOG)
     drawEdge(svg, 526, 66, 646, 50, statusOf("LOG"), statusOf("LOG") === "cut" ? "noop" : "diag");
@@ -771,6 +930,20 @@
         });
         cnt.textContent = `${svc.windowCount}/m`;
         g.appendChild(cnt);
+      }
+
+      if (svc) {
+        const pods = svgEl("text", {
+          x: n.x + n.w - 9,
+          y: n.y + n.h - 8,
+          "text-anchor": "end",
+          fill: svc.pods.ready < svc.pods.total ? "#ffd180" : "#9a9ab0",
+          "font-size": 9.5,
+          "font-weight": 700,
+          "font-family": "ui-monospace, monospace",
+        });
+        pods.textContent = `⬢ ${svc.pods.ready}/${svc.pods.total}`;
+        g.appendChild(pods);
       }
 
       const sub = svgEl("text", {
@@ -876,11 +1049,18 @@
     await api(path, "POST", {});
     refresh();
   }
-  document.getElementById("btn-detect").addEventListener("click", () => postPipeline("/api/pipeline/detect"));
-  document.getElementById("btn-decide").addEventListener("click", () => postPipeline("/api/pipeline/open-decision"));
-  document.getElementById("btn-authorize").addEventListener("click", () => postPipeline("/api/pipeline/authorize"));
-  document.getElementById("btn-automate").addEventListener("click", () => postPipeline("/api/pipeline/automate"));
-  document.getElementById("btn-recover").addEventListener("click", () => postPipeline("/api/pipeline/recover"));
+  document.querySelectorAll(".btn-next").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const path = btn.dataset.path;
+      if (!path) return;
+      lockSteps();
+      postPipeline(path);
+    });
+  });
+  document.getElementById("btn-more").addEventListener("click", (e) => {
+    const hidden = document.getElementById("narration-more").classList.toggle("hidden");
+    e.currentTarget.setAttribute("aria-expanded", String(!hidden));
+  });
   document.getElementById("btn-clear").addEventListener("click", () => postPipeline("/api/incident/clear"));
   document.getElementById("btn-reset").addEventListener("click", async () => {
     await api("/api/reset", "POST", {});

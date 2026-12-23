@@ -13,14 +13,14 @@ import time
 from typing import Any
 
 from ai_stub import StubAIAnalyzer
-from incident import FICTIONAL_LOGGER_ADVISORY, IncidentSimulator
+from incident import FICTIONAL_LOGGER_ADVISORY, SCANNER_NAME, IncidentSimulator
 from logging_adapter import LoggingAdapter
 from policy_engine import PolicyEngine, PolicySnapshot
 from store import ResilienceStore
 
 SERVICES = ("AUTH", "XFER", "ACCT", "RPT", "AI", "LOG", "AUDIT")
 
-# Findings HarborScan sees that are not in this company's SBOM. They keep SCAN
+# Findings the scanner sees that are not in this company's SBOM. They keep SCAN
 # visibly busy without declaring a vulnerability in our software.
 SCAN_NOISE = (
     ("DEMO-CVE-2024-1001", "libwebp-demo", "package not in our SBOM"),
@@ -80,6 +80,7 @@ class SimulationEngine:
         logger_adapter: LoggingAdapter,
         ai_analyzer: StubAIAnalyzer,
         seed: int | None = None,
+        customers: list[dict[str, Any]] | None = None,
     ) -> None:
         self.store = store
         self.policy = policy
@@ -87,7 +88,7 @@ class SimulationEngine:
         self.logger_adapter = logger_adapter
         self.ai_analyzer = ai_analyzer
         self._rng = random.Random(seed)
-        self._customers = build_customer_pool()
+        self._customers = customers or build_customer_pool()
 
         self._lock = threading.Lock()
         self._rate_per_min: int = 60
@@ -99,7 +100,7 @@ class SimulationEngine:
             "cve": cve,
             "package": pkg,
             "reason": why,
-            "scanner": "HarborScan SCA (fictional)",
+            "scanner": f"{SCANNER_NAME} (fictional)",
         }
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
@@ -568,7 +569,7 @@ class SimulationEngine:
     def _ramp_note(snap: PolicySnapshot, service: str) -> str:
         """Mark customers that a recovery ramp has already restored."""
         percent = snap.rollouts.get(service)
-        restored = percent is not None and snap.reasons[service].startswith("ROLLOUT")
+        restored = percent is not None and snap.service_modes[service] == "normal"
         return f" · restored early ({percent}% rollout)" if restored else ""
 
     def _emit_scan_noise(self) -> None:
@@ -579,11 +580,11 @@ class SimulationEngine:
                 "cve": cve,
                 "package": package,
                 "reason": why,
-                "scanner": "HarborScan SCA (fictional)",
+                "scanner": f"{SCANNER_NAME} (fictional)",
             }
         self.record_security_signal(
             event_type="scan_not_applicable",
-            summary=f"HarborScan saw {cve} in {package}",
+            summary=f"{SCANNER_NAME} saw {cve} in {package}",
             bold=cve,
             italic=f"{why} — not a vulnerability in our software",
             severity="info",
@@ -614,10 +615,11 @@ class SimulationEngine:
         )
 
     def record_logger_advisory_signal(self) -> None:
-        """Emit the fictional SBOM -> HarborScan SCA -> DEMO-CVE lineage."""
+        """Emit the fictional SBOM -> scanner -> DEMO-CVE lineage."""
         adv = FICTIONAL_LOGGER_ADVISORY
         summary = (
             f"{adv['sbomFormat']} -> {adv['scanner']} matched {adv['package']} "
+            f"in {adv['image']} · {adv['region']}/{adv['cluster']} "
             f"({adv['cve']}, CVSS {adv['cvss']} {adv['severity']})"
         )
         self.record_security_signal(

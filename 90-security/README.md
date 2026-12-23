@@ -23,7 +23,7 @@ Docs:
 | Folder | What it shows | Port | Status |
 |--------|---------------|------|--------|
 | [901-base](901-base/) | Standalone mock ResilienceBank with no LaunchDarkly. Synthetic traffic, incident pipeline, and simulated per-service flags in `policy_engine.py` | `:8910` | Built (Python) |
-| [902-mitigation](902-mitigation/) | One flag per service (`normal` / `degraded` / `emergency`) with an `emergency-stop` prerequisite, `customer` context + `large-customers` segment, company transfer limit, local safety floor, and guarded recovery | `:8920` | Stub |
+| [902-mitigation](902-mitigation/) | One flag per service (`normal` / `degraded` / `emergency`) with a `bank-operations-enabled` prerequisite (off = emergency stop), `customer` context + `large-customers` segment, company transfer limit, local safety floor, percentage rollouts, and a progressive rollout for `XFER` | `:8920` | Built (Python) |
 | [903-zero-day](903-zero-day/) | Reactive Log4j-style containment (`demo_logger` → `safe-fallback`) plus Release Autopilot PR workflow for shipping `safe_logger` against a private GitHub repo | reuses `:8920` (or `:8930`) | Stub |
 
 Shared behavior, capability matrix, event styling, SQLite schema, and API
@@ -38,7 +38,7 @@ name, icon, and account count for every example in the series.
 |-------|---------|
 | `bankName` | Main heading and page title |
 | `icon` | Image path relative to `90-security/` (put customer logos in `customizations/`) |
-| `accountCount` | Displayed total. The activity log samples 20 customers |
+| `accountCount` | Displayed total. The activity log samples 20 customers (200 in `902`) |
 
 A missing `bank.json` or bad value falls back to ResilienceBank and
 `assets/bank-icon.svg`. Both `bank.json` and `customizations/` are git-ignored
@@ -48,8 +48,9 @@ so customer names and logos stay local.
 
 1. **901-base** — prove the simulated multi-service bank, live event feed, and
    incident degradation loop without LaunchDarkly.
-2. **902-mitigation** — wire `policy_engine.py` and `logging_adapter.py` to the
-   LaunchDarkly server-side SDK, add `rest/` provisioning scripts, and verify
+2. **902-mitigation** — import the `901-base` modules, answer the
+   `policy_engine.py` seam with the LaunchDarkly server-side SDK, add `rest/`
+   provisioning scripts, and verify
    Demo A (Normal → Incident → Degraded → Recovery).
 3. **903-zero-day** — add the `safe_logger` patch, guidance, and runner script
    modeled on [80-release-autopilot](../80-release-autopilot/) and calibrate
@@ -59,6 +60,9 @@ so customer names and logos stay local.
    permissions shift automatically in `degraded` mode.
 
 ## Stack
+
+This series is **Python only**. It shows how to address specific problems, not
+how the SDK differs by language.
 
 - **Backend:** Python 3.12+ standard library (`ThreadingHTTPServer`, `sqlite3`)
   in the root `.venv`, plus `launchdarkly-server-sdk` starting in `902`.

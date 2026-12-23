@@ -19,9 +19,15 @@ from urllib.parse import parse_qs, urlparse
 from ai_stub import StubAIAnalyzer
 from brand import icon_file, load_brand
 from engine import SERVICES, SimulationEngine
-from incident import PATCHED_LOGGER, RECOVERY_FOCUS_SERVICES, IncidentSimulator
+from incident import (
+    PATCHED_LOGGER,
+    RECOVERY_FOCUS_SERVICES,
+    SCANNER_METHODS,
+    SCANNER_NAME,
+    IncidentSimulator,
+)
 from logging_adapter import LoggingAdapter
-from policy_engine import EMERGENCY_STOP_KEY, FLAG_KEYS, FLAG_SERVICES, PolicyEngine
+from policy_engine import FLAG_KEYS, FLAG_SERVICES, OPERATIONS_KEY, PolicyEngine
 from store import ResilienceStore
 
 HERE = Path(__file__).resolve().parent
@@ -61,6 +67,13 @@ RAMP_PERCENTS = (5, 10, 20, 50, 100)
 RAMP_SECONDS = {1: 20.0, 2: 20.0, 3: 10.0}
 GUARDRAIL_MAX_ERROR_RATE = 10.0
 GUARDRAIL_MIN_SAMPLE = 20
+# Recovery runs at this rate, so the guardrail has enough transfers to judge.
+RECOVERY_RATE_PER_MIN = 120
+
+# Simulated Kubernetes. A flag change never touches a pod. Only the patched LOG
+# image does, which is the difference between a flag and a deployment.
+PODS = {"AUTH": 3, "XFER": 5, "ACCT": 3, "RPT": 2, "AI": 2, "LOG": 3, "AUDIT": 3}
+POD_ROLL_SECONDS = 8.0
 
 
 # (diagram status, short label) for each service and variation.
@@ -99,16 +112,26 @@ TOPOLOGY: dict[str, dict[str, tuple[str, str]]] = {
 
 
 class AppContext:
-    """Wires together storage, policy seam, incident simulator, and worker."""
+    """Wires together storage, policy seam, incident simulator, and worker.
+
+    902-mitigation subclasses this and swaps in a LaunchDarkly policy.
+    """
+
+    APP_NAME = "901-base[python]"
+    PAGE_NOTE = "901-base (No LaunchDarkly)"
+    FLAG_SOURCE = "simulated (no SDK)"
+    REACTION_NOTE = "simulated locally — 902 does this with LaunchDarkly flags"
 
     def __init__(
         self,
         db_path: str = DEFAULT_DB,
         seed: int | None = None,
         time_scale: float = 1.0,
+        policy: PolicyEngine | None = None,
+        customers: list[dict[str, Any]] | None = None,
     ) -> None:
         self.store = ResilienceStore(db_path)
-        self.policy = PolicyEngine()
+        self.policy = policy or PolicyEngine()
         self.incident = IncidentSimulator()
         self.logger_adapter = LoggingAdapter(self.store)
         self.ai = StubAIAnalyzer()
@@ -119,6 +142,7 @@ class AppContext:
             logger_adapter=self.logger_adapter,
             ai_analyzer=self.ai,
             seed=seed,
+            customers=customers,
         )
         # One lock covers button clicks, timed steps, and state reads, so a late
         # timer can never undo a Clear or a Reset.
@@ -128,6 +152,7 @@ class AppContext:
         self._timer: threading.Timer | None = None
         self._reaction_step = 0
         self._ramp = self._idle_ramp()
+        self._rate_before_recovery: int | None = None
 
     # --- Timed sequences (cancellable) --------------------------------------
 
@@ -167,7 +192,7 @@ class AppContext:
             event_type="automated_reaction",
             summary=f"Automated reaction started: {REACTION_TOTAL} steps",
             bold="AUTOMATED REACTION",
-            italic="simulated locally — 902 does this with LaunchDarkly flags",
+            italic=self.REACTION_NOTE,
             severity="audit",
         )
         self._apply_reaction_step(1)
@@ -175,8 +200,7 @@ class AppContext:
     def _apply_reaction_step(self, n: int) -> None:
         step = REACTION_STEPS[n - 1]
         self._reaction_step = n
-        for svc in step["services"]:
-            self.policy.tighten(svc, "degraded")
+        self.policy.tighten_all(step["services"], "degraded")
         self.engine.record_security_signal(
             event_type="reaction_step",
             summary=step["summary"],
@@ -198,7 +222,8 @@ class AppContext:
             return {
                 **self._ramp,
                 "active": self._ramp["status"] == "running",
-                "steps": list(RAMP_PERCENTS),
+                "steps": self._ramp.get("steps", list(RAMP_PERCENTS)),
+                "guardrail": self.guardrail_state(),
             }
 
     def start_ramp(self, stage_index: int) -> None:
@@ -231,15 +256,17 @@ class AppContext:
             return
 
         percent = RAMP_PERCENTS[n]
-        for svc in services:
-            self.policy.set_rollout(svc, percent)
+        problem = self.policy.set_rollouts(services, percent)
+        if problem:
+            self._roll_back(services, problem)
+            return
         self._ramp = {"status": "running", "percent": percent, "services": services, "note": ""}
         names = ", ".join(services)
         self.engine.record_security_signal(
             event_type="rollout_step",
             summary=f"{names}: normal for {percent}% of customers",
             bold=f"ROLLOUT {percent}%",
-            italic="error-rate guardrail passed",
+            italic=self.guardrail_note(),
             severity="audit",
         )
         if percent >= 100:
@@ -251,14 +278,49 @@ class AppContext:
     def _guardrail_problem(self) -> str | None:
         """Guardrail checked before every step, including the first."""
         if self.policy.emergency_stop():
-            return "emergency-stop is engaged"
-        metrics = self.store.compute_metrics(window_seconds=60.0)
-        if (
-            metrics["txCount"] >= GUARDRAIL_MIN_SAMPLE
-            and metrics["errorRate"] > GUARDRAIL_MAX_ERROR_RATE
-        ):
-            return f"error rate {metrics['errorRate']}% is above {GUARDRAIL_MAX_ERROR_RATE:.0f}%"
+            return "the emergency stop is engaged"
+        check = self.guardrail_state()
+        if check["ready"] and check["errorRate"] > GUARDRAIL_MAX_ERROR_RATE:
+            return f"transfer error rate {check['errorRate']}% is above {GUARDRAIL_MAX_ERROR_RATE:.0f}%"
         return None
+
+    def guardrail_state(self) -> dict[str, Any]:
+        """Failed transfers in the last 60 seconds, and whether that is enough to judge."""
+        metrics = self.store.compute_metrics(window_seconds=60.0)
+        return {
+            "transfers": metrics["transferCount"],
+            "needed": GUARDRAIL_MIN_SAMPLE,
+            "ready": metrics["transferCount"] >= GUARDRAIL_MIN_SAMPLE,
+            "errorRate": metrics["transferErrorRate"],
+        }
+
+    def guardrail_note(self) -> str:
+        check = self.guardrail_state()
+        if not check["ready"]:
+            return f"collecting data: {check['transfers']} of {check['needed']} transfers"
+        return f"error check passed: {check['errorRate']}% of {check['transfers']} transfers failed"
+
+    # --- Recovery traffic ----------------------------------------------------
+
+    def speed_up_traffic(self) -> None:
+        traffic = self.engine.traffic_config()
+        if traffic["ratePerMin"] < RECOVERY_RATE_PER_MIN:
+            self._rate_before_recovery = traffic["ratePerMin"]
+            self.engine.set_rate(RECOVERY_RATE_PER_MIN, paused=traffic["paused"])
+
+    def restore_traffic(self) -> None:
+        """Put the rate back, unless the presenter changed it during recovery."""
+        before, self._rate_before_recovery = self._rate_before_recovery, None
+        traffic = self.engine.traffic_config()
+        if before is not None and traffic["ratePerMin"] == RECOVERY_RATE_PER_MIN:
+            self.engine.set_rate(before, paused=traffic["paused"])
+
+    def pods(self, service: str) -> dict[str, int]:
+        """Simulated pods ready. LOG loses one while the patched image rolls out."""
+        total = PODS[service]
+        age = self.incident.seconds_since_patch() if service == "LOG" else None
+        rolling = age is not None and age < POD_ROLL_SECONDS
+        return {"ready": total - 1 if rolling else total, "total": total}
 
     def _roll_back(self, services: list[str], problem: str) -> None:
         self.policy.cancel_rollouts()
@@ -275,6 +337,7 @@ class AppContext:
         self._ramp = {"status": "complete", "percent": 100, "services": services, "note": ""}
         if self.incident.on_last_recovery_stage():
             self.incident.complete_recovery()
+            self.restore_traffic()
             self._ramp = self._idle_ramp()
             self.engine.record_security_signal(
                 event_type="recovery_completed",
@@ -287,6 +350,7 @@ class AppContext:
     def clear_containment(self) -> None:
         """Return to baseline: stop pending steps and serve normal everywhere."""
         self.cancel_sequences()
+        self.restore_traffic()
         self.policy.reset()
 
     def build_state(self) -> dict[str, Any]:
@@ -324,12 +388,17 @@ class AppContext:
                     "edgeLabel": edge_label,
                     "recoveryFocus": svc in focus,
                     "windowCount": counts.get(svc, 0),
+                    "pods": self.pods(svc),
                     "lastNote": notes.get(svc, "Ready"),
                 }
             )
 
         return {
-            "app": "901-base[python]",
+            "app": self.APP_NAME,
+            "pageNote": self.PAGE_NOTE,
+            "flagSource": self.FLAG_SOURCE,
+            "operationsKey": OPERATIONS_KEY,
+            "scanner": {"name": SCANNER_NAME, "methods": list(SCANNER_METHODS)},
             "bankName": brand["bankName"],
             "accountCount": brand["accountCount"],
             "sampleSize": self.engine.sample_size(),
@@ -356,7 +425,16 @@ class AppContext:
             "auditTotal": metrics["auditTotal"],
             "reaction": self.reaction_state(),
             "ramp": self.ramp_state(),
+            **self.extra_state(),
         }
+
+    def extra_state(self) -> dict[str, Any]:
+        """Fields that only a later example adds."""
+        return {}
+
+    def render_index(self) -> str:
+        """The dashboard page. 902 replaces the marked drawer sections."""
+        return (STATIC_DIR / "index.html").read_text(encoding="utf-8")
 
     def _service_topology_state(
         self, svc: str, policy: Any, inc: dict[str, Any]
@@ -414,8 +492,10 @@ def make_handler(ctx: AppContext) -> type[BaseHTTPRequestHandler]:
                 return {}
 
         def _serve_static(self, rel_path: str) -> None:
-            clean = "index.html" if rel_path in ("", "/") else rel_path.lstrip("/")
-            candidate = (STATIC_DIR / clean).resolve()
+            if rel_path in ("", "/", "/index.html"):
+                self._send_bytes(ctx.render_index().encode("utf-8"), "text/html; charset=utf-8")
+                return
+            candidate = (STATIC_DIR / rel_path.lstrip("/")).resolve()
             if not str(candidate).startswith(str(STATIC_DIR.resolve())) or not candidate.is_file():
                 self._send_json({"error": "Not found"}, status=404)
                 return
@@ -423,9 +503,11 @@ def make_handler(ctx: AppContext) -> type[BaseHTTPRequestHandler]:
 
         def _send_file(self, candidate: Path) -> None:
             mime, _ = mimetypes.guess_type(str(candidate))
-            data = candidate.read_bytes()
+            self._send_bytes(candidate.read_bytes(), mime or "application/octet-stream")
+
+        def _send_bytes(self, data: bytes, mime: str) -> None:
             self.send_response(200)
-            self.send_header("Content-Type", f"{mime or 'application/octet-stream'}")
+            self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -487,16 +569,16 @@ def make_handler(ctx: AppContext) -> type[BaseHTTPRequestHandler]:
                 self._send_json({"incident": inc, "state": ctx.build_state()})
                 return
 
-            if path == "/api/pipeline/open-decision":
+            if path == "/api/pipeline/triage":
                 try:
-                    inc = ctx.incident.open_decision()
+                    inc = ctx.incident.start_triage()
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, status=400)
                     return
                 ctx.engine.record_security_signal(
-                    event_type="decision_requested",
-                    summary="Vulnerability applies to our software. Awaiting an operating decision.",
-                    bold="AWAITING DECISION",
+                    event_type="triage_started",
+                    summary="Vulnerability applies to our software. Choose how to respond.",
+                    bold="TRIAGE STARTED",
                     italic="not under active exploitation",
                     severity="warn",
                 )
@@ -509,8 +591,7 @@ def make_handler(ctx: AppContext) -> type[BaseHTTPRequestHandler]:
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, status=400)
                     return
-                for svc in ("AUTH", "XFER", "ACCT", "RPT", "AI"):
-                    ctx.policy.tighten(svc, "degraded")
+                ctx.policy.tighten_all(("AUTH", "XFER", "ACCT", "RPT", "AI"), "degraded")
                 ctx.engine.record_security_signal(
                     event_type="operating_mode_changed",
                     summary="Operations manager authorized degraded mode",
@@ -547,6 +628,8 @@ def make_handler(ctx: AppContext) -> type[BaseHTTPRequestHandler]:
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, status=400)
                     return
+                if inc["recoveryStageIndex"] == 0:
+                    ctx.speed_up_traffic()
                 if not retry:
                     ctx.engine.record_security_signal(
                         event_type="recovery_stage_started",
@@ -623,8 +706,8 @@ def make_handler(ctx: AppContext) -> type[BaseHTTPRequestHandler]:
                         if engaged
                         else "Service flags serve their own values again"
                     ),
-                    bold=f"{EMERGENCY_STOP_KEY} {'ENGAGED' if engaged else 'RELEASED'}",
-                    italic="prerequisite of every service flag · AUDIT has no flag",
+                    bold=f"EMERGENCY STOP {'ENGAGED' if engaged else 'RELEASED'}",
+                    italic=f"{OPERATIONS_KEY} {'off' if engaged else 'on'} · AUDIT has no flag",
                     severity="error" if engaged else "audit",
                 )
                 self._send_json({"state": ctx.build_state()})
@@ -658,9 +741,10 @@ def create_server(
     seed_events: int = 8,
     start_worker: bool = True,
     time_scale: float = 1.0,
+    ctx: AppContext | None = None,
 ) -> tuple[ThreadingHTTPServer, AppContext]:
-    """Create the HTTP server and wired AppContext (used by main and tests)."""
-    ctx = AppContext(db_path=db_path, time_scale=time_scale)
+    """Create the HTTP server and wired AppContext. 902 passes its own ctx."""
+    ctx = ctx or AppContext(db_path=db_path, time_scale=time_scale)
     if seed_events > 0:
         ctx.engine.seed_initial_events(count=seed_events)
     if start_worker:

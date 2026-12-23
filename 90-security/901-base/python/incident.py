@@ -14,11 +14,18 @@ import threading
 import time
 from typing import Any
 
+# The fictional security tool. Change the name here and it changes everywhere.
+SCANNER_NAME = "UberSoftSec"
+SCANNER_METHODS = ("SCA", "SAST", "Container Scanning")
+
 # Fictional SCA/SBOM advisory. Clearly synthetic so it never collides with a
 # real vendor or a real CVE identifier.
 FICTIONAL_LOGGER_ADVISORY: dict[str, Any] = {
     "sbomFormat": "CycloneDX 1.5",
-    "scanner": "HarborScan SCA (fictional)",
+    "scanner": f"{SCANNER_NAME} SCA (fictional)",
+    "region": "us-east-1",
+    "cluster": "bank-prod",
+    "image": "diagnostics-api:4.12.0",
     "package": "demo_logger@1.4.2",
     "cve": "DEMO-CVE-2026-0042",
     "cvss": 9.8,
@@ -35,11 +42,12 @@ FICTIONAL_LOGGER_ADVISORY: dict[str, Any] = {
 # The hand-patched build. 901 only announces it, the way many Log4j teams bumped
 # the dependency and redeployed. 903-zero-day shows a governed release instead.
 PATCHED_LOGGER = "demo_logger@1.4.3"
+PATCHED_IMAGE = "diagnostics-api:4.12.1"
 
 PIPELINE_STAGES: tuple[dict[str, str], ...] = (
     {"id": "scan", "label": "SCAN"},
     {"id": "detected", "label": "Vulnerability detected"},
-    {"id": "awaiting", "label": "Awaiting decision"},
+    {"id": "triage", "label": "Triage"},
     {"id": "mitigating", "label": "Mitigating"},
     {"id": "recovering", "label": "Recovering"},
 )
@@ -70,6 +78,7 @@ class IncidentSimulator:
         self._decision: str | None = None
         self._logger_vuln_active: bool = False
         self._logger_patched: bool = False
+        self._patched_at: float | None = None
         self._incident_started_at: float | None = None
         self._incident_ended_at: float | None = None
         self._baseline_error_rate: float | None = None
@@ -96,17 +105,17 @@ class IncidentSimulator:
             self._baseline_error_rate = baseline_error_rate
             return self._snapshot_unlocked()
 
-    def open_decision(self) -> dict[str, Any]:
-        """Vulnerability detected → awaiting an operations decision."""
+    def start_triage(self) -> dict[str, Any]:
+        """Vulnerability detected → triage, where someone decides how to respond."""
         with self._lock:
-            self._require("detected", "Open a decision only after a vulnerability is detected")
-            self._stage = "awaiting"
+            self._require("detected", "Start triage only after a vulnerability is detected")
+            self._stage = "triage"
             return self._snapshot_unlocked()
 
     def authorize(self) -> dict[str, Any]:
         """Human authorization to operate in degraded mode."""
         with self._lock:
-            self._require("awaiting", "Authorize degraded mode only while awaiting a decision")
+            self._require("triage", "Authorize degraded mode only during triage")
             self._stage = "mitigating"
             self._decision = "human"
             return self._snapshot_unlocked()
@@ -114,7 +123,7 @@ class IncidentSimulator:
     def automate(self) -> dict[str, Any]:
         """Simulated automated reaction. In 902 this is a LaunchDarkly flag."""
         with self._lock:
-            self._require("awaiting", "Fire the automated reaction only while awaiting a decision")
+            self._require("triage", "Fire the automated reaction only during triage")
             self._stage = "mitigating"
             self._decision = "automated"
             return self._snapshot_unlocked()
@@ -149,11 +158,19 @@ class IncidentSimulator:
         """Mark the dependency as patched. The finding no longer applies."""
         with self._lock:
             self._logger_patched = True
+            self._patched_at = time.time()
             self._logger_vuln_active = False
 
     def is_logger_patched(self) -> bool:
         with self._lock:
             return self._logger_patched
+
+    def seconds_since_patch(self) -> float | None:
+        """How long ago the patched image started rolling out, if it did."""
+        with self._lock:
+            if not self._logger_patched or self._patched_at is None:
+                return None
+            return time.time() - self._patched_at
 
     def complete_recovery(self) -> dict[str, Any]:
         """Return to SCAN once the last stage has finished its ramp."""
@@ -221,16 +238,16 @@ class IncidentSimulator:
         threat = {
             "scan": "SCAN",
             "detected": "VULNERABILITY",
-            "awaiting": "DECISION",
+            "triage": "TRIAGE",
             "mitigating": "MITIGATING",
             "recovering": "RECOVERING",
         }[self._stage]
-        recommended = "degraded" if self._stage in ("detected", "awaiting", "mitigating", "recovering") else "normal"
+        recommended = "degraded" if self._stage in ("detected", "triage", "mitigating", "recovering") else "normal"
         actions = {
             "detect": self._stage == "scan",
-            "openDecision": self._stage == "detected",
-            "authorize": self._stage == "awaiting",
-            "automate": self._stage == "awaiting",
+            "startTriage": self._stage == "detected",
+            "authorize": self._stage == "triage",
+            "automate": self._stage == "triage",
             "beginRecovery": self._stage == "mitigating",
             "advanceRecovery": self._stage == "recovering",
             "clear": self._stage != "scan",
@@ -241,6 +258,7 @@ class IncidentSimulator:
             "loggerVulnActive": self._logger_vuln_active,
             "loggerPatched": self._logger_patched,
             "patchedPackage": PATCHED_LOGGER,
+            "patchedImage": PATCHED_IMAGE,
             "advisory": dict(FICTIONAL_LOGGER_ADVISORY) if self._logger_vuln_active else None,
             "recommendedMode": recommended,
             "pipeline": {

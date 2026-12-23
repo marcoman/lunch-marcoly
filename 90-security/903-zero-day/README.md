@@ -18,7 +18,7 @@ Docs: [Release Autopilot](https://launchdarkly.com/docs/home/release-autopilot)
 Security detection, immediate containment, and safe code remediation are three
 separate steps:
 
-1. **Detection (simulated):** `CycloneDX SBOM` → **HarborScan SCA** flags
+1. **Detection (simulated):** `CycloneDX SBOM` → **UberSoftSec SCA** flags
    `demo_logger@1.4.2` with fictional **`DEMO-CVE-2026-0042` (CVSS 9.8)**.
 2. **Immediate containment (`902`):** setting `log-service-mode` to
    `degraded` stops `demo_logger` immediately while transactions and the

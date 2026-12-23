@@ -246,7 +246,7 @@ class ServerHttpTests(unittest.TestCase):
             time.sleep(0.01)
 
     def _contain(self) -> dict:
-        for step in ("detect", "open-decision", "automate"):
+        for step in ("detect", "triage", "automate"):
             _, res = self._req(f"/api/pipeline/{step}", "POST", {})
         return res
 
@@ -288,7 +288,7 @@ class ServerHttpTests(unittest.TestCase):
         self.assertFalse(detected["incident"]["advisory"]["underActiveExploitation"])
         self.assertEqual(detected["state"]["policy"]["effectiveMode"], "normal")
 
-        self._req("/api/pipeline/open-decision", "POST", {})
+        self._req("/api/pipeline/triage", "POST", {})
         _, authorized = self._req("/api/pipeline/authorize", "POST", {})
         self.assertEqual(authorized["incident"]["pipeline"]["current"], "mitigating")
         self.assertEqual(authorized["incident"]["pipeline"]["decision"], "human")

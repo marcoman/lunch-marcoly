@@ -1,12 +1,13 @@
 """Runtime policy seam for ResilienceBank: one simulated flag per service.
 
 LaunchDarkly insertion point (902-mitigation):
-901-base keeps these flags in memory. 902 replaces ``evaluate_flag`` and
-``_evaluate_transfer_limit`` with SDK calls on the ``customer`` context:
+901-base keeps these flags in memory. 902 subclasses ``PolicyEngine`` and
+replaces ``evaluate_flag`` and ``_evaluate_transfer_limit`` with SDK calls on
+the ``customer`` context:
   - ``<service>-service-mode`` (string: normal | degraded | emergency)
-  - ``emergency-stop`` (boolean), a prerequisite of every service flag. Each
-    service flag requires it to be false. A failed prerequisite serves the off
-    variation, so the off variation must be ``emergency``.
+  - ``bank-operations-enabled`` (boolean), a prerequisite of every service flag.
+    Turning it off is the emergency stop. An unmet prerequisite serves the off
+    variation, so each service flag's off variation must be ``emergency``.
   - ``transfer-approval-limit`` (number)
 
 AUDIT has no flag on purpose. Nothing here can turn it off.
@@ -24,7 +25,7 @@ from typing import Any
 
 FLAG_SERVICES = ("AUTH", "XFER", "ACCT", "RPT", "AI", "LOG")
 FLAG_KEYS = {svc: f"{svc.lower()}-service-mode" for svc in FLAG_SERVICES}
-EMERGENCY_STOP_KEY = "emergency-stop"
+OPERATIONS_KEY = "bank-operations-enabled"
 MODE_RANK = {"normal": 0, "degraded": 1, "emergency": 2}
 VARIATIONS = tuple(MODE_RANK)
 
@@ -109,9 +110,15 @@ class PolicySnapshot:
     @property
     def reason(self) -> str:
         if self.emergency_stop:
-            return "PREREQUISITE_FAILED (emergency-stop engaged)"
-        changed = [f"{svc} {mode}" for svc, mode in self.service_modes.items() if mode != "normal"]
-        return " · ".join(changed) if changed else "All service flags serve normal"
+            return "Emergency stop engaged: every service on emergency"
+        groups = []
+        for mode in ("emergency", "degraded"):
+            services = [svc for svc, value in self.service_modes.items() if value == mode]
+            if len(services) == len(FLAG_SERVICES):
+                return f"All service flags serve {mode}"
+            if services:
+                groups.append(f"{mode.capitalize()}: {', '.join(services)}")
+        return " · ".join(groups) or "All service flags serve normal"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -155,6 +162,10 @@ class PolicyEngine:
             if MODE_RANK[variation] > MODE_RANK[self._flags[service]]:
                 self.set_flag(service, variation)
 
+    def tighten_all(self, services: tuple[str, ...], variation: str) -> None:
+        for service in services:
+            self.tighten(service, variation)
+
     def set_emergency_stop(self, engaged: bool) -> None:
         with self._lock:
             self._emergency_stop = bool(engaged)
@@ -178,6 +189,12 @@ class PolicyEngine:
             else:
                 self._rollouts[service] = percent
 
+    def set_rollouts(self, services: list[str], percent: int) -> str | None:
+        """Move several ramps together. Returns a problem, or None."""
+        for service in services:
+            self.set_rollout(service, percent)
+        return None
+
     def cancel_rollouts(self) -> None:
         """Roll back: everybody returns to the variation from before the ramp."""
         with self._lock:
@@ -186,6 +203,14 @@ class PolicyEngine:
     def rollouts(self) -> dict[str, int]:
         with self._lock:
             return dict(self._rollouts)
+
+    def visible_rollouts(self) -> dict[str, int]:
+        """Percentages for the dashboard. 902 measures these from the SDK."""
+        return self.rollouts()
+
+    def _floor_for(self, service: str) -> str:
+        """The strictest local requirement. 902 can also hold a single service."""
+        return self._local_floor
 
     def flag_values(self) -> dict[str, str]:
         with self._lock:
@@ -230,14 +255,15 @@ class PolicyEngine:
                 mode, reason = self.evaluate_flag(svc, customer)
                 if mode not in MODE_RANK:
                     mode, reason = "degraded", "CONSERVATIVE_FALLBACK"
-                if MODE_RANK[self._local_floor] > MODE_RANK[mode]:
-                    mode, reason = self._local_floor, "LOCAL_SAFETY_FLOOR"
+                floor = self._floor_for(svc)
+                if MODE_RANK[floor] > MODE_RANK[mode]:
+                    mode, reason = floor, "LOCAL_SAFETY_FLOOR"
                 modes[svc], reasons[svc] = mode, reason
             return PolicySnapshot(
                 service_modes=modes,
                 reasons=reasons,
-                emergency_stop=self._emergency_stop,
+                emergency_stop=self.emergency_stop(),
                 local_floor=self._local_floor,
-                rollouts=dict(self._rollouts),
+                rollouts=self.visible_rollouts(),
                 transfer_limit=self._evaluate_transfer_limit(customer),
             )

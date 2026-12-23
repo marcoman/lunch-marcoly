@@ -106,7 +106,7 @@ lunch-marcoly/
 │   └── 807-capstone/             # Stub: PR to cleanup in one run
 ├── 90-security/                 # ResilienceBank: cyber resilience, graceful degradation, zero-day remediation
 │   ├── 901-base/                 # Built (Python :8910): standalone mock bank, no LaunchDarkly
-│   ├── 902-mitigation/           # Stub: operating modes, large-customers segment, local safety floor; Python :8920
+│   ├── 902-mitigation/           # One flag per service, emergency stop, large-customers segment, progressive recovery; Python :8920
 │   └── 903-zero-day/             # Stub: demo_logger containment + Release Autopilot remediation
 ├── 99-use-cases/                # Product patterns on the grid navigator
 │   ├── 01-abcd-test/
@@ -229,9 +229,9 @@ Each example may include implementations in any of these languages. Every applic
 | 805 | [805-rollback-and-fix](80-release-autopilot/805-rollback-and-fix/) | **Stub:** guarded rollout catches a regression, rolls back, then a fix ships |
 | 806 | [806-cleanup](80-release-autopilot/806-cleanup/) | **Stub:** auto-cleanup opens a PR that removes the flag |
 | 807 | [807-capstone](80-release-autopilot/807-capstone/) | **Stub:** one change from PR to cleanup |
-| 90 | [90-security](90-security/) | **ResilienceBank** cyber-resilience series (synthetic events; LaunchDarkly is not a security product). Children `901`–`903` inside the folder |
+| 90 | [90-security](90-security/) | **ResilienceBank** cyber-resilience series (synthetic events; LaunchDarkly is not a security product). Python only. Children `901`–`903` inside the folder |
 | 901 | [901-base](90-security/901-base/) | Standalone mock multi-service bank, no LaunchDarkly; Python **:8910** (built) |
-| 902 | [902-mitigation](90-security/902-mitigation/) | **Stub:** `normal` / `restricted` / `emergency` modes, `large-customers` segment, company transfer limit, local safety floor, guarded recovery; Python **:8920** |
+| 902 | [902-mitigation](90-security/902-mitigation/) | One flag per service (`normal` / `degraded` / `emergency`), emergency stop, `large-customers` segment, company transfer limit, local safety floor, percentage and progressive rollouts; Python **:8920** |
 | 903 | [903-zero-day](90-security/903-zero-day/) | **Stub:** fictional SCA/SBOM advisory (`demo_logger` → `safe-fallback`) + Release Autopilot remediation PR |
 | 99 | [99-use-cases](99-use-cases/) | Focused LaunchDarkly use cases (experiments, segments, rollouts, adaptive triggers, SDK fallbacks, …) |
 | — | [01-abcd-test](99-use-cases/01-abcd-test/) | A-B-C-D experiment on the navigation count label |

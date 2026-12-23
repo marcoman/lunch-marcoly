@@ -1,46 +1,79 @@
 # 902-mitigation
 
-**Status: stub — not implemented yet.**
+ResilienceBank from [901-base](../901-base/), operated with LaunchDarkly. During
+an incident you degrade the services at risk, keep the rest open, and bring each
+one back gradually, with no deployment.
 
-Adds the LaunchDarkly server-side SDK to the ResilienceBank application from
-[901-base](../901-base/) so a presenter can run **Demo A** (graceful
-degradation into `degraded` mode and progressive recovery) and the
-containment half of **Demo B** (`log-service-mode = degraded`).
+Keywords: **feature flags** · **string variations** · **prerequisites** ·
+**contexts** · **segments** · **percentage rollouts** · **progressive rollouts**
 
-Spec: [../application.md](../application.md)
+Docs: [Progressive rollouts](https://launchdarkly.com/docs/home/releases/progressive-rollouts)
+· [Flag prerequisites](https://launchdarkly.com/docs/home/flags/prereqs)
+· Spec: [application.md](../application.md)
 
-Keywords: **feature flags** · **multivariate variations** · **contexts** ·
-**segments** · **guarded rollouts** · **kill switch**
+## Run it
 
-Docs:
-- [Feature flags](https://launchdarkly.com/docs/home/flags)
-- [Segments](https://launchdarkly.com/docs/home/segments)
-- [Guarded rollouts](https://launchdarkly.com/docs/home/releases/guarded-rollouts)
+Set these in your shell. Never commit them.
 
-## Intended aha
+| Variable | Used for |
+|----------|----------|
+| `LD_SDK_KEY` | Reading flags (server-side SDK key) |
+| `LD_API_ACCESS_TOKEN`, `LD_PROJECT_KEY`, `LD_ENVIRONMENT_KEY` | Changing flags from the Controls tab and `rest/`. Use the environment key, not its id |
 
-The key moment is not turning the app off—it is watching ResilienceBank stay
-open in **degraded** mode without a redeployment: balances and essential
-audit logging continue, `AUTH` tightens MFA and session timeouts, high-value
-transfers queue for approval against `transfer-approval-limit`, and
-`large-customers` receive heightened scrutiny—all backed by a local safety
-floor so a disconnected SDK can never weaken a restriction.
+```bash
+rest/create-all.sh                       # writes to LaunchDarkly; safe to repeat
+cd python
+python app.py                            # http://127.0.0.1:8920 (with .venv active)
+```
 
-## LaunchDarkly resources (`rest/`)
+`rest/get-status.sh` prints what each flag serves. `rest/delete-all.sh --yes`
+permanently deletes the flags from **every** environment in the project.
+Running `create-all.sh` again also returns the flags to the baseline.
 
-- `auth-`, `xfer-`, `acct-`, `rpt-`, `ai-`, and `log-service-mode` (string:
-  `normal`, `degraded`, `emergency`; off variation `emergency`)
-- `emergency-stop` (boolean; prerequisite of every service flag, which requires
-  it to be `false`)
-- `transfer-approval-limit` (number: company limit, targeted with segment)
-- Segment `large-customers` on the `customer` context (`tier` in `large`/`vip`)
+## What to look at
 
-*(Phase 2b later adds Agent Management config `transaction-analysis-agent` in
-place of `ai_stub.py`.)*
+| File | LaunchDarkly surface |
+|------|----------------------|
+| `python/ld_policy.py` | Start here. Evaluates each flag for a `customer` context |
+| `python/ld_api.py` | Semantic patches, percentage rollouts, and the progressive rollout |
+| `python/ld_events.py` | Flag change listener. Fills the **LD** feed filter and the **Flag tree** tab |
+| `python/app.py` | Connects them to the bank and follows the `XFER` rollout |
 
-## Implementation
+Everything else is imported from `901-base/python`.
 
-| Language | Directory | Port | Status |
-|----------|-----------|------|--------|
-| Python | `python/` | `:8920` | Stub |
-| REST | `rest/` | — | Stub |
+## Resources
+
+- `auth-`, `xfer-`, `acct-`, `rpt-`, `ai-`, and `log-service-mode`: `normal`,
+  `degraded`, or `emergency`. The off variation must be `emergency`.
+- `bank-operations-enabled`: prerequisite of all six. Turn it **off** for the
+  emergency stop, and each flag serves its off variation.
+- `transfer-approval-limit`: 1000, or 500 for the `large-customers` segment
+  (`tier` is `large` or `vip`).
+
+## Recovery
+
+`AUTH` and the last stage are percentage rollouts that the app raises itself, in
+about 20 and 10 seconds. `XFER` is a LaunchDarkly progressive rollout: 25, 50,
+then 100%, one minute each. It was chosen because it moves the money, and the
+restricted transaction count visibly falls.
+
+No LaunchDarkly metric is attached to it. In both cases the app rolls back if the
+emergency stop is engaged, or if more than 10% of transfers failed in the last 60
+seconds. That needs at least 20 transfers, so traffic rises to 120 events a
+minute during recovery. Starting the `XFER` rollout uses a beta API.
+
+## When LaunchDarkly is unreachable
+
+- **Connection lost:** the SDK keeps the last values, so restrictions stay.
+- **Never connected:** every service falls back to `degraded`.
+- **A restriction cannot be written:** the app holds it locally and says so in
+  the Controls tab and the event feed.
+
+## Tests
+
+```bash
+cd python && python -m unittest test_app
+```
+
+The tests use the real SDK with `fake_launchdarkly.py` in place of the service,
+so they need no account. They cannot prove that the live API accepts each call.

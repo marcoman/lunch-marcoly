@@ -1,0 +1,27 @@
+<div class="block-title">What this example is</div>
+          <p class="ld-about-p">
+            <strong>902-mitigation</strong> keeps a bank open during a security incident. One
+            LaunchDarkly flag per service lets you degrade the parts at risk, keep the rest
+            running, and bring each one back gradually, with no deployment.
+          </p>
+          <p class="ld-about-p">
+            <strong>Disclaimer:</strong> LaunchDarkly is <strong>not</strong> a security product,
+            scanner, or firewall. All customers, balances, transactions, and CVEs here are synthetic.
+          </p>
+          <div class="block-title">Steps to try</div>
+          <ol class="ld-about-p">
+            <li>In <strong>Controls</strong>, click <strong>Vulnerability detected</strong>, then <strong>Start triage</strong>.</li>
+            <li>Click <strong>Automated reaction</strong>. Three steps, five seconds apart, set the service flags to <code>degraded</code>. Keep the LaunchDarkly UI open beside this page to watch them change.</li>
+            <li>Click <strong>Begin recovery</strong>, then advance. The app raises AUTH's percentage rollout from 5 to 100% in about 20 seconds.</li>
+            <li>Advance again. LaunchDarkly runs XFER as a <strong>progressive rollout</strong>: 25, 50, then 100%, one minute each. The last stage restores the remaining services in about 10 seconds.</li>
+            <li>Change any service flag in the LaunchDarkly UI. This page follows without a restart. Filter the feed to <strong>LD</strong> to see each change, and who made it: this app or somebody in LaunchDarkly.</li>
+            <li>Engage the <strong>emergency stop</strong>. One prerequisite flag turns off, and every service serves <code>emergency</code>. The <strong>Flag tree</strong> tab shows that each flag&rsquo;s own setting has not changed. AUDIT has no flag and keeps recording.</li>
+            <li><strong>Clear threat signal</strong> keeps the log. <strong>Reset</strong> wipes it. Both set every service flag back to <code>normal</code>.</li>
+          </ol>
+          <div class="block-title">Next step</div>
+          <p class="ld-about-p">
+            <code>903-zero-day</code> replaces the vulnerable logger with a governed release.
+          </p>
+          <p class="ld-about-p">
+            <a href="https://launchdarkly.com/docs/home/releases/progressive-rollouts" target="_blank" rel="noopener">LaunchDarkly progressive rollouts documentation</a>
+          </p>

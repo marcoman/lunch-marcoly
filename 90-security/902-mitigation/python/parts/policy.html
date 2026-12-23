@@ -1,0 +1,27 @@
+<div class="block-title">LaunchDarkly answers the policy seam</div>
+          <p class="ld-about-p">
+            <code>ld_policy.py</code> replaces two methods from <code>901-base</code>.
+            <code>evaluate_flag</code> and <code>_evaluate_transfer_limit</code> now ask the
+            SDK about each customer. The rest of the bank is the same code.
+          </p>
+          <div class="block-title">Flags</div>
+          <div class="seam-card">
+            <strong>&lt;service&gt;-service-mode</strong> × 6
+            <div class="muted">What the SDK serves now, and why:</div>
+            <pre id="seam-flags" class="code-box"></pre>
+            <a href="https://launchdarkly.com/docs/sdk/features/evaluation-reasons" target="_blank" rel="noopener">Evaluation reasons</a>
+          </div>
+          <div class="seam-card">
+            <strong>bank-operations-enabled</strong>
+            <div class="muted">Prerequisite of every service flag. Turn it off, and each one serves its off variation, <code>emergency</code>.</div>
+            <a href="https://launchdarkly.com/docs/home/flags/prereqs" target="_blank" rel="noopener">Flag prerequisites</a>
+          </div>
+          <div class="seam-card">
+            <strong>transfer-approval-limit</strong>
+            <div class="muted">Standard customers: <code id="seam-limit"></code>. The <code>large-customers</code> segment gets a lower limit. It applies while XFER is degraded.</div>
+            <a href="https://launchdarkly.com/docs/home/segments" target="_blank" rel="noopener">Segments</a>
+          </div>
+          <div class="seam-card">
+            <strong>If LaunchDarkly is unreachable</strong>
+            <div class="muted">The SDK keeps the last values it received, so a restriction stays in place. If the app starts with no connection, every service falls back to <code>degraded</code>. If a restriction cannot be written, the app holds it locally.</div>
+          </div>

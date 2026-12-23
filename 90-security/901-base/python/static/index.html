@@ -16,7 +16,7 @@
           <div>
             <h1 id="brand-name">ResilienceBank</h1>
             <div class="brand-sub">Cyber Resilience Operations Console</div>
-            <div class="app-banner">901-base[python] · <span id="brand-accounts">—</span></div>
+            <div class="app-banner"><span id="app-name">901-base[python]</span> · <span id="brand-accounts">—</span></div>
           </div>
         </div>
         <div class="disclaimer-pill" title="All data, events, and CVEs are synthetic. LaunchDarkly is not a security product.">
@@ -27,18 +27,16 @@
       <!-- Panel 1: Combined Operating Mode + Security Posture (fixed-height row, no layout jump) -->
       <div class="top-status-row">
         <section id="status-hero" class="panel hero mode-normal" aria-label="Operating Status">
-          <div class="hero-top">
-            <div>
-              <div class="hero-label">OPERATING MODE · STRICTEST SERVICE</div>
-              <div id="hero-mode" class="hero-mode">NORMAL</div>
-              <div id="hero-reason" class="hero-reason">All service flags serve normal</div>
-            </div>
+          <div class="status-head">
+            <div class="hero-label">OPERATING MODE · STRICTEST SERVICE</div>
             <span id="threat-badge" class="pill pill-green">SCAN</span>
           </div>
+          <div id="hero-mode" class="hero-mode">NORMAL</div>
+          <div id="hero-reason" class="status-line">All service flags serve normal</div>
           <div class="hero-meta">
             <div class="meta-row">
               <span class="meta-k">Flag Source</span>
-              <span>simulated (no SDK)</span>
+              <span id="flag-source">simulated (no SDK)</span>
             </div>
             <div class="meta-row">
               <span class="meta-k">Emergency Stop</span>
@@ -56,16 +54,17 @@
         </section>
 
         <section id="posture-card" class="panel posture posture-ok" aria-label="Security Posture">
-          <div class="posture-head">
-            <div>
-              <div class="hero-label">SECURITY POSTURE</div>
-              <div id="posture-status" class="hero-mode">CLEAR</div>
-            </div>
+          <div class="status-head">
+            <div class="hero-label">SECURITY POSTURE</div>
             <span id="posture-pill" class="pill pill-green">SCANNING</span>
           </div>
-          <div id="posture-title" class="posture-title">No applicable vulnerabilities in our SBOM</div>
-          <div id="posture-detail" class="posture-detail">HarborScan SCA (fictional) — monitoring external advisories</div>
-          <div id="posture-sub" class="posture-sub">Threats seen externally do not apply to this software.</div>
+          <div id="posture-status" class="hero-mode">CLEAR</div>
+          <div id="posture-title" class="status-line">No applicable vulnerabilities in our SBOM</div>
+          <div class="posture-foot">
+            <div id="posture-tool" class="posture-tool"></div>
+            <div id="posture-detail" class="posture-detail">Monitoring external advisories</div>
+            <div id="posture-sub" class="posture-sub">Threats seen externally do not apply to this software.</div>
+          </div>
         </section>
       </div>
 
@@ -73,7 +72,7 @@
       <section class="panel pipeline-panel" aria-label="Incident Control">
         <div class="panel-head">
           <h2>Incident Control Pipeline</h2>
-          <span class="muted">Only the next legal step is enabled · local simulator</span>
+          <span class="muted">Simulated incident</span>
         </div>
         <ol id="pipeline" class="pipeline" aria-label="Incident pipeline"></ol>
         <p class="pipeline-pointer muted">Drive the pipeline from the <strong>Controls</strong> tab in the LaunchDarkly · lab drawer →</p>
@@ -135,9 +134,9 @@
           <div class="panel-tools">
             <span class="muted">Click any service to filter the feed</span>
             <div class="seg-group" role="group" aria-label="Services view">
-              <button type="button" class="view-btn active" data-svc-view="diagram">Diagram</button>
+              <button type="button" class="view-btn" data-svc-view="diagram">Diagram</button>
               <button type="button" class="view-btn" data-svc-view="cards">Cards</button>
-              <button type="button" class="view-btn" data-svc-view="both">Both</button>
+              <button type="button" class="view-btn active" data-svc-view="both">Both</button>
             </div>
             <div class="seg-group" role="group" aria-label="Diagram size">
               <button type="button" class="scale-btn" data-topo-scale="s">S</button>
@@ -148,7 +147,7 @@
         </div>
         <div class="panel-body">
           <div id="topology-wrap" class="topology-wrap">
-            <svg id="service-topology" class="topology-svg" viewBox="0 -6 840 190" role="img" aria-label="ResilienceBank service architecture diagram"></svg>
+            <svg id="service-topology" class="topology-svg" viewBox="0 -30 840 218" role="img" aria-label="ResilienceBank service architecture diagram"></svg>
             <div class="topology-legend">
               <span class="leg-item"><i class="leg-swatch leg-ok"></i>Normal</span>
               <span class="leg-item"><i class="leg-swatch leg-warn"></i>Gated / MFA</span>
@@ -159,7 +158,7 @@
               <span class="leg-item"><i class="leg-swatch leg-ok"></i>Independent audit (✓ normal · shield when protected)</span>
             </div>
           </div>
-          <div id="service-strip" class="service-strip hidden"></div>
+          <div id="service-strip" class="service-strip"></div>
         </div>
       </section>
 
@@ -173,8 +172,8 @@
           <span id="feed-sample" class="muted">Sampled customers</span>
           <div class="panel-tools">
             <div class="seg-group" role="group" aria-label="Feed height">
-              <button type="button" class="height-btn" data-feed-size="short">Short</button>
-              <button type="button" class="height-btn active" data-feed-size="med">Med</button>
+              <button type="button" class="height-btn active" data-feed-size="short">Short</button>
+              <button type="button" class="height-btn" data-feed-size="med">Med</button>
               <button type="button" class="height-btn" data-feed-size="tall">Tall</button>
             </div>
             <label class="cohort-toggle">
@@ -194,8 +193,9 @@
             <button type="button" class="filter-pill" data-service="LOG">LOG</button>
             <button type="button" class="filter-pill" data-service="AUDIT">AUDIT</button>
             <button type="button" class="filter-pill" data-service="SEC">SEC</button>
+            <!-- part:ld-filter --><!-- /part:ld-filter -->
           </div>
-          <div id="event-feed" class="event-feed size-med"></div>
+          <div id="event-feed" class="event-feed size-short"></div>
         </div>
       </section>
     </main>
@@ -208,6 +208,7 @@
       </div>
       <div class="ld-tabs" role="tablist">
         <button type="button" class="ld-tab active" data-tab="controls" role="tab" aria-selected="true">Controls</button>
+        <!-- part:tree-tab --><!-- /part:tree-tab -->
         <button type="button" class="ld-tab" data-tab="policy" role="tab" aria-selected="false">Policy seam</button>
         <button type="button" class="ld-tab" data-tab="context" role="tab" aria-selected="false">Context</button>
         <button type="button" class="ld-tab" data-tab="about" role="tab" aria-selected="false">About</button>
@@ -215,18 +216,19 @@
       <div class="ld-rail-body">
         <section id="tab-controls" class="ld-section active">
           <div id="narration-box" class="narration-box tone-ok" aria-live="polite">
-            <div class="narration-k">NOW</div>
+            <div class="narration-head">
+              <span class="narration-k">NOW</span>
+              <button id="btn-more" type="button" class="info-btn" aria-expanded="false" aria-controls="narration-more" aria-label="About this step" title="About this step">i</button>
+            </div>
             <p id="narration-text" class="narration-text">All systems are normal. External threats are scanned continuously, but none apply to our software.</p>
+            <p id="narration-more" class="narration-more hidden"></p>
           </div>
           <div class="block-title">Incident pipeline</div>
-          <p class="ld-about-p muted">Only the next legal step is enabled. Clear keeps the event history. Reset wipes it.</p>
+          <p class="ld-about-p muted">This button always shows the next step. Clear keeps the event history. Reset wipes it.</p>
           <div class="ctl-grid">
-            <button id="btn-detect" type="button" class="btn-warn" disabled>Vulnerability detected</button>
-            <button id="btn-decide" type="button" disabled>Open decision</button>
-            <button id="btn-authorize" type="button" class="btn-warn" disabled>Authorize degraded mode</button>
-            <button id="btn-automate" type="button" class="btn-ok" disabled>Automated reaction</button>
-            <button id="btn-recover" type="button" class="btn-ok" disabled>Begin recovery</button>
-            <button id="btn-clear" type="button" disabled title="Returns to SCAN and keeps the event history">Clear threat signal</button>
+            <button id="btn-next" type="button" class="btn-next is-wide" disabled>Vulnerability detected</button>
+            <button id="btn-alt" type="button" class="btn-next hidden" disabled></button>
+            <button id="btn-clear" type="button" class="is-wide" disabled title="Returns to SCAN and keeps the event history">Clear threat signal</button>
           </div>
           <div id="ramp-box" class="ramp-box">
             <div class="ramp-head">
@@ -235,12 +237,14 @@
             </div>
             <div id="ramp-chips" class="ramp-chips"></div>
           </div>
+          <!-- part:flags -->
           <div class="block-title">Service flags · simulated</div>
           <p class="ld-about-p muted">Local values here. In <code>902</code> these are LaunchDarkly flags. The pipeline changes them too, and the last change wins.</p>
+          <!-- /part:flags -->
           <div id="estop-row" class="estop-row">
             <div>
-              <code>emergency-stop</code>
-              <div class="muted">Prerequisite of every service flag</div>
+              <strong>Emergency stop</strong>
+              <div class="muted">Turns off <code>bank-operations-enabled</code>, the prerequisite of every service flag</div>
             </div>
             <button id="btn-estop" type="button" aria-pressed="false">Engage</button>
           </div>
@@ -256,7 +260,9 @@
           <button type="button" id="btn-reset" class="btn-reset" title="Wipes SQLite and starts fresh">Reset demo (wipe SQLite)</button>
         </section>
 
+        <!-- part:tree --><!-- /part:tree -->
         <section id="tab-policy" class="ld-section">
+          <!-- part:policy -->
           <div class="block-title">No LaunchDarkly SDK in 901-base</div>
           <p class="ld-about-p">
             <code>policy_engine.py</code> is the runtime seam. It keeps one simulated flag per
@@ -270,8 +276,8 @@
             <pre id="seam-flags" class="code-box"></pre>
           </div>
           <div class="seam-card">
-            <strong>emergency-stop</strong>
-            <div class="muted">Boolean prerequisite. While it is engaged, each service flag serves its off variation, <code>emergency</code>.</div>
+            <strong>bank-operations-enabled</strong>
+            <div class="muted">Boolean prerequisite. Turning it off is the emergency stop: each service flag serves its off variation, <code>emergency</code>.</div>
             <a href="https://launchdarkly.com/docs/home/flags/prereqs" target="_blank" rel="noopener">Flag prerequisites</a>
           </div>
           <div class="seam-card">
@@ -282,6 +288,7 @@
             <strong>Local safety floor</strong>
             <div class="muted">Code only, no button. A lost LaunchDarkly connection can never loosen a restriction below it.</div>
           </div>
+          <!-- /part:policy -->
           <div class="block-title">AI stub posture (Phase 2b)</div>
           <pre id="ai-config-box" class="code-box"></pre>
           <div class="block-title">Effective capability matrix</div>
@@ -290,17 +297,20 @@
 
         <section id="tab-context" class="ld-section">
           <div class="block-title">Latest synthetic customer context</div>
+          <!-- part:context -->
           <p class="ld-about-p">
             Every simulated event carries this <code>customer</code> context.
             <code>902-mitigation</code> sends it to LaunchDarkly so the
             <code>large-customers</code> segment and transfer limits evaluate per customer.
           </p>
+          <!-- /part:context -->
           <pre id="context-box" class="code-box">Waiting for activity…</pre>
           <div class="block-title">Recent transactions (SQLite)</div>
           <div id="tx-mini" class="tx-mini"></div>
         </section>
 
         <section id="tab-about" class="ld-section">
+          <!-- part:about -->
           <div class="block-title">What this example is</div>
           <p class="ld-about-p">
             <strong>901-base</strong> is the standalone mock for <strong>ResilienceBank</strong>,
@@ -314,12 +324,12 @@
           </p>
           <div class="block-title">Steps to try</div>
           <ol class="ld-about-p">
-            <li>Watch <strong>SCAN</strong> pulse. The feed shows HarborScan findings that are <em>not</em> in our software.</li>
+            <li>Watch <strong>SCAN</strong> pulse. The feed shows scanner findings that are <em>not</em> in our software.</li>
             <li>In the <strong>Controls</strong> tab, click <strong>Vulnerability detected</strong>. The fictional <code>DEMO-CVE-2026-0042</code> is in our SBOM. Operations stay normal. Detection is not active exploitation.</li>
-            <li>Click <strong>Open decision</strong>, then either <strong>Authorize degraded mode</strong> (a person) or <strong>Automated reaction</strong> (simulated here; a LaunchDarkly flag in 902).</li>
+            <li>Click <strong>Start triage</strong>, then either <strong>Authorize degraded mode</strong> (a person) or <strong>Automated reaction</strong> (simulated here; a LaunchDarkly flag in 902).</li>
             <li>Automated reaction changes flags in three steps, five seconds apart: LOG, then AUTH, then XFER, ACCT, RPT, and AI. AUDIT has no flag and never changes. Filter the feed to <strong>SEC</strong> to follow along.</li>
-            <li>Click <strong>Begin recovery</strong>, then advance. AUTH and XFER each roll out to 5, 10, 20, 50, then 100% of customers over about 20 seconds. The last stage announces a <strong>PATCHED</strong> logger and takes about 10. An error rate above 10% rolls the stage back.</li>
-            <li>Set any <strong>service flag</strong> by hand for a one-off, or engage <strong>emergency-stop</strong> to send every service to emergency.</li>
+            <li>Click <strong>Begin recovery</strong>, then advance. AUTH and XFER each roll out to 5, 10, 20, 50, then 100% of customers over about 20 seconds. The last stage announces a <strong>PATCHED</strong> logger and takes about 10. If more than 10% of transfers fail, the stage rolls back. Traffic speeds up to give that check enough data.</li>
+            <li>Set any <strong>service flag</strong> by hand for a one-off, or engage the <strong>emergency stop</strong> to send every service to emergency.</li>
             <li><strong>Clear threat signal</strong> returns to SCAN and keeps the log. <strong>Reset</strong> wipes it. Both return every flag to normal.</li>
           </ol>
           <div class="block-title">Next step</div>
@@ -331,6 +341,7 @@
           <p class="ld-about-p">
             <a href="https://launchdarkly.com/docs/home/flags" target="_blank" rel="noopener">LaunchDarkly Feature Flags documentation</a>
           </p>
+          <!-- /part:about -->
         </section>
       </div>
     </aside>

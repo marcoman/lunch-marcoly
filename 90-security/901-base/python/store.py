@@ -262,7 +262,7 @@ class ResilienceStore:
         with self._lock:
             tx_rows = self._conn.execute(
                 """
-                SELECT duration_ms, outcome
+                SELECT kind, duration_ms, outcome
                 FROM transactions
                 WHERE ts >= ?
                 """,
@@ -301,6 +301,11 @@ class ResilienceStore:
             error_rate = 0.0
             restricted_pct = 0.0
 
+        # Balance lookups never fail, so they would hide failing transfers.
+        transfers = [r for r in tx_rows if r["kind"] == "transfer"]
+        failed = sum(1 for r in transfers if r["outcome"] == "error")
+        transfer_error_rate = round(100.0 * failed / len(transfers), 1) if transfers else 0.0
+
         ai_ok = sum(1 for r in ev_rows if r["event_type"] == "ai_analysis_completed")
         ai_fail = sum(1 for r in ev_rows if r["event_type"] == "ai_analysis_failed")
         ai_total = ai_ok + ai_fail
@@ -322,6 +327,8 @@ class ResilienceStore:
             "txSuccessRate": success_rate,
             "p95LatencyMs": p95_ms,
             "errorRate": error_rate,
+            "transferCount": len(transfers),
+            "transferErrorRate": transfer_error_rate,
             "aiSuccessRate": ai_success_rate,
             "restrictedPct": restricted_pct,
             "mfaChallengePct": mfa_challenge_pct,
