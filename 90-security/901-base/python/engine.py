@@ -25,7 +25,7 @@ SERVICES = ("AUTH", "XFER", "ACCT", "RPT", "AI", "LOG", "AUDIT")
 SCAN_NOISE = (
     ("DEMO-CVE-2024-1001", "libwebp-demo", "package not in our SBOM"),
     ("DEMO-CVE-2025-2208", "curl-demo", "package not in our SBOM"),
-    ("DEMO-CVE-2023-8810", "openssl-demo", "shipped version is unaffected"),
+    ("DEMO-CVE-2023-8810", "openssl-demo", "our version is safe"),
 )
 
 
@@ -491,7 +491,9 @@ class SimulationEngine:
         mode = snap.service_modes["ACCT"]
         duration_ms = self._rng.randint(15, 70 if mode != "normal" else (240 if cyber else 65))
         summary = f"Balance query (${customer['accountBalance']:,.0f}, {customer['balanceBucket']})"
-        reason = "essential read-only operation preserved in all modes"
+        reason = "essential read-only operation, available in every mode"
+        if mode != "normal":
+            reason = f"balances stay available while ACCT is {mode}"
 
         self.store.record_transaction(
             customer_key=customer["key"],

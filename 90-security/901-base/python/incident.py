@@ -84,6 +84,7 @@ class IncidentSimulator:
         self._baseline_error_rate: float | None = None
         self._recovery_stage_index: int = -1
         self._stages_completed: list[str] = []
+        self._step_times: dict[str, float] = {}
 
     def pipeline_stage(self) -> str:
         with self._lock:
@@ -102,6 +103,7 @@ class IncidentSimulator:
             self._stages_completed = []
             self._incident_ended_at = None
             self._incident_started_at = now
+            self._step_times = {"detected": now}
             self._baseline_error_rate = baseline_error_rate
             return self._snapshot_unlocked()
 
@@ -110,6 +112,7 @@ class IncidentSimulator:
         with self._lock:
             self._require("detected", "Start triage only after a vulnerability is detected")
             self._stage = "triage"
+            self._step_times["triage"] = time.time()
             return self._snapshot_unlocked()
 
     def authorize(self) -> dict[str, Any]:
@@ -117,6 +120,7 @@ class IncidentSimulator:
         with self._lock:
             self._require("triage", "Authorize degraded mode only during triage")
             self._stage = "mitigating"
+            self._step_times["mitigating"] = time.time()
             self._decision = "human"
             return self._snapshot_unlocked()
 
@@ -125,6 +129,7 @@ class IncidentSimulator:
         with self._lock:
             self._require("triage", "Fire the automated reaction only during triage")
             self._stage = "mitigating"
+            self._step_times["mitigating"] = time.time()
             self._decision = "automated"
             return self._snapshot_unlocked()
 
@@ -134,6 +139,7 @@ class IncidentSimulator:
             if self._stage == "mitigating":
                 self._stage = "recovering"
                 self._recovery_stage_index = 0
+                self._step_times["recovering0"] = time.time()
                 stage = RECOVERY_STAGES[0]
                 self._stages_completed = [stage]
                 return self._snapshot_unlocked(), stage
@@ -142,6 +148,7 @@ class IncidentSimulator:
             nxt = self._recovery_stage_index + 1
             if nxt < len(RECOVERY_STAGES):
                 self._recovery_stage_index = nxt
+                self._step_times[f"recovering{nxt}"] = time.time()
                 stage = RECOVERY_STAGES[nxt]
                 self._stages_completed.append(stage)
                 return self._snapshot_unlocked(), stage
@@ -199,6 +206,7 @@ class IncidentSimulator:
             self._baseline_error_rate = None
             self._recovery_stage_index = -1
             self._stages_completed = []
+            self._step_times = {}
 
     def is_cyber_active(self) -> bool:
         """Active exploitation is intentionally out of this pipeline."""
@@ -264,6 +272,7 @@ class IncidentSimulator:
             "pipeline": {
                 "current": self._stage,
                 "decision": self._decision,
+                "stepTimes": dict(self._step_times),
                 "stages": [
                     {
                         "id": stage["id"],

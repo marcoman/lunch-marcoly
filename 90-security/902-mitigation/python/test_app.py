@@ -183,6 +183,10 @@ class MitigationTests(unittest.TestCase):
         other.set_variation("rpt-service-mode", "emergency")
         self.assertEqual(
             self.ld_rows(), [("rpt-service-mode", "now serves emergency", "changed in LaunchDarkly")])
+        changes = self.ctx.build_state()["changes"]
+        self.assertEqual((changes["flagChanges"], changes["redeploys"]), (2, 0))
+        self.assertEqual(changes["last"]["text"], "RPT normal → emergency")
+        self.assertEqual(changes["last"]["source"], "changed in LaunchDarkly")
 
         self.policy.set_emergency_stop(True)
         rows = self.ld_rows()
@@ -242,7 +246,7 @@ class MitigationTests(unittest.TestCase):
         page = self.ctx.render_index()
         self.assertNotIn("No LaunchDarkly", page)
         self.assertIn('id="ld-connection"', page)
-        for element in ("seam-flags", "seam-limit", "flag-tree", "tab-tree"):
+        for element in ("intro", "btn-start", "seam-flags", "seam-limit", "flag-tree", "tab-tree"):
             self.assertEqual(page.count(f'id="{element}"'), 1)
 
     @unittest.skipUnless(shutil.which("jq") and shutil.which("curl"), "needs curl and jq")

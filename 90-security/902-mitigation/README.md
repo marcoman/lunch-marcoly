@@ -36,10 +36,29 @@ Running `create-all.sh` again also returns the flags to the baseline.
 |------|----------------------|
 | `python/ld_policy.py` | Start here. Evaluates each flag for a `customer` context |
 | `python/ld_api.py` | Semantic patches, percentage rollouts, and the progressive rollout |
-| `python/ld_events.py` | Flag change listener. Fills the **LD** feed filter and the **Flag tree** tab |
+| `python/ld_events.py` | Flag change listener. Fills the **LD** feed filter, the **Flag tree** tab, and the last-change strip |
 | `python/app.py` | Connects them to the bank and follows the `XFER` rollout |
 
 Everything else is imported from `901-base/python`.
+
+## The message to show
+
+The page is a Security Operations Center (SOC): it shows real-time status.
+LaunchDarkly is the control plane that changes that status, with no redeploy.
+
+The page opens on a short screen that says this. **Reset** brings it back.
+Refreshing the page does not.
+
+1. Start an incident and run the automated reaction. The strip under the top
+   panels counts the flag changes. Redeploys stays at 0.
+2. Have somebody change `xfer-service-mode` in the LaunchDarkly UI. A line runs
+   from the control plane bar to `XFER`, and the strip says "changed in
+   LaunchDarkly". The app's start time does not move.
+3. Finish the recovery. Redeploys goes to 1 when `LOG` is patched. Flags contain
+   the problem in seconds, and the permanent fix still has to ship.
+
+The start time is real. The redeploy is simulated. The counts restart when a new
+vulnerability is detected.
 
 ## Resources
 

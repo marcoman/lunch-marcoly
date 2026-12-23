@@ -309,6 +309,9 @@ class ServerHttpTests(unittest.TestCase):
 
         final_state = self._wait_for(lambda st: st["reaction"]["step"] >= 3)
         self.assertEqual(final_state["reaction"]["step"], 3)
+        self.assertEqual(final_state["changes"]["flagChanges"], 6)
+        self.assertEqual(final_state["changes"]["redeploys"], 0)
+        self.assertIn("normal → degraded", final_state["changes"]["last"]["text"])
         self.assertFalse(final_state["reaction"]["active"])
         self.assertEqual(final_state["policy"]["effectiveMode"], "degraded")
         self.assertEqual(set(final_state["policy"]["serviceModes"].values()), {"degraded"})
@@ -338,6 +341,8 @@ class ServerHttpTests(unittest.TestCase):
         # Stage 4 ramps the rest together, then SCAN resumes.
         _, rec = self._req("/api/pipeline/recover", "POST", {})
         self.assertTrue(rec["incident"]["loggerPatched"])
+        self.assertEqual(rec["state"]["changes"]["redeploys"], 1)
+        self.assertIn("recovering3", rec["incident"]["pipeline"]["stepTimes"])
         self.assertFalse(rec["incident"]["loggerVulnActive"])
         st = self._wait_for(lambda s: s["incident"]["pipeline"]["current"] == "scan")
         log = next(s for s in st["services"] if s["service"] == "LOG")
@@ -353,6 +358,7 @@ class ServerHttpTests(unittest.TestCase):
         # Reset returns everything to baseline
         _, rst = self._req("/api/reset", "POST", {})
         self.assertTrue(rst["reset"])
+        self.assertEqual(rst["state"]["changes"]["flagChanges"], 0)
         self.assertEqual(rst["state"]["policy"]["effectiveMode"], "normal")
         self.assertEqual(rst["state"]["incident"]["threatLevel"], "SCAN")
         self.assertEqual(rst["state"]["incident"]["pipeline"]["current"], "scan")

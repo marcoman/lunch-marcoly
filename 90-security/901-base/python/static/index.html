@@ -8,6 +8,23 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%3E%3Cpath%20d%3D%22M%202.6%201.4%20L%202.6%2010.6%20M%202.6%202%20L%209.6%202%20L%208.1%204.3%20L%209.6%206.6%20L%202.6%206.6%22%20fill%3D%22none%22%20stroke%3D%22%233d8fd1%22%20stroke-width%3D%221.3%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
 </head>
 <body>
+  <!-- Opening screen: on first open, and after Reset -->
+  <dialog id="intro" class="intro" aria-labelledby="intro-title">
+    <div class="intro-body">
+      <div id="intro-bank" class="intro-bank">ResilienceBank</div>
+      <h1 id="intro-title">Your SOC sees it. LaunchDarkly changes it.</h1>
+      <p><strong>Your SOC</strong> shows what is happening, in real time.</p>
+      <p><strong>LaunchDarkly</strong> changes how your applications run, in real time.</p>
+      <div class="intro-modes">
+        <div class="intro-mode is-normal"><strong>Normal</strong>Transfers go through</div>
+        <div class="intro-mode is-degraded"><strong>Degraded</strong>Large transfers need approval</div>
+        <div class="intro-mode is-emergency"><strong>Emergency</strong>Transfers are off</div>
+      </div>
+      <p class="intro-close">You decide what &ldquo;degraded&rdquo; means. Decide before you need it.</p>
+      <button id="btn-start" type="button" autofocus>Start the demo</button>
+      <p class="intro-note">LaunchDarkly is not a security product. It works alongside the ones you have.</p>
+    </div>
+  </dialog>
   <div id="shell">
     <main id="workspace">
       <header class="topbar">
@@ -15,7 +32,7 @@
           <img id="brand-icon" class="brand-icon hidden" alt="">
           <div>
             <h1 id="brand-name">ResilienceBank</h1>
-            <div class="brand-sub">Cyber Resilience Operations Console</div>
+            <div class="brand-sub">Security Operations Center (SOC)</div>
             <div class="app-banner"><span id="app-name">901-base[python]</span> · <span id="brand-accounts">—</span></div>
           </div>
         </div>
@@ -68,6 +85,14 @@
         </section>
       </div>
 
+      <!-- Proof strip: flags change the running service, and nothing is redeployed -->
+      <section class="proof-strip" aria-label="Flag changes and redeploys">
+        <div class="proof-cell proof-last"><span class="proof-k">Last change</span><span id="proof-last" class="proof-v">none yet</span></div>
+        <div class="proof-cell"><span class="proof-k">Flag changes</span><span id="proof-flags" class="proof-v">0</span></div>
+        <div class="proof-cell"><span class="proof-k">Redeploys</span><span id="proof-redeploys" class="proof-v">0</span></div>
+        <div class="proof-cell"><span class="proof-k">App running since</span><span id="proof-since" class="proof-v">—</span></div>
+      </section>
+
       <!-- Panel 2: Incident Control Pipeline (full-width centerpiece) -->
       <section class="panel pipeline-panel" aria-label="Incident Control">
         <div class="panel-head">
@@ -75,16 +100,17 @@
           <span class="muted">Simulated incident</span>
         </div>
         <ol id="pipeline" class="pipeline" aria-label="Incident pipeline"></ol>
-        <p class="pipeline-pointer muted">Drive the pipeline from the <strong>Controls</strong> tab in the LaunchDarkly · lab drawer →</p>
+        <p class="pipeline-pointer muted">Drive the pipeline from the <strong>Flow</strong> tab in the LaunchDarkly · lab drawer →</p>
       </section>
 
       <!-- Panel 3: Application Health (compact single-row strip, collapsible) -->
-      <section class="panel collapsible" data-panel="health" aria-label="Application Health">
+      <section class="panel collapsible is-collapsed" data-panel="health" aria-label="Application Health">
         <div class="panel-head">
-          <button type="button" class="collapse-btn" data-target="health" aria-expanded="true">
+          <button type="button" class="collapse-btn" data-target="health" aria-expanded="false">
             <span class="chevron" aria-hidden="true">▾</span>
             <h2>Application Health</h2>
           </button>
+          <span id="sum-health" class="panel-summary"></span>
           <span id="window-label" class="muted">Trailing 60s</span>
         </div>
         <div class="panel-body">
@@ -131,6 +157,7 @@
             <span class="chevron" aria-hidden="true">▾</span>
             <h2>Services &amp; Architecture</h2>
           </button>
+          <span id="sum-services" class="panel-summary"></span>
           <div class="panel-tools">
             <span class="muted">Click any service to filter the feed</span>
             <div class="seg-group" role="group" aria-label="Services view">
@@ -147,7 +174,7 @@
         </div>
         <div class="panel-body">
           <div id="topology-wrap" class="topology-wrap">
-            <svg id="service-topology" class="topology-svg" viewBox="0 -30 840 218" role="img" aria-label="ResilienceBank service architecture diagram"></svg>
+            <svg id="service-topology" class="topology-svg" viewBox="0 -48 840 252" role="img" aria-label="ResilienceBank service architecture diagram"></svg>
             <div class="topology-legend">
               <span class="leg-item"><i class="leg-swatch leg-ok"></i>Normal</span>
               <span class="leg-item"><i class="leg-swatch leg-warn"></i>Gated / MFA</span>
@@ -169,6 +196,7 @@
             <span class="chevron" aria-hidden="true">▾</span>
             <h2>Live Activity Feed</h2>
           </button>
+          <span id="sum-feed" class="panel-summary"></span>
           <span id="feed-sample" class="muted">Sampled customers</span>
           <div class="panel-tools">
             <div class="seg-group" role="group" aria-label="Feed height">
@@ -207,14 +235,15 @@
         <h2>LaunchDarkly · lab</h2>
       </div>
       <div class="ld-tabs" role="tablist">
-        <button type="button" class="ld-tab active" data-tab="controls" role="tab" aria-selected="true">Controls</button>
+        <button type="button" class="ld-tab active" data-tab="flow" role="tab" aria-selected="true">Flow</button>
+        <button type="button" class="ld-tab" data-tab="controls" role="tab" aria-selected="false">Controls</button>
         <!-- part:tree-tab --><!-- /part:tree-tab -->
-        <button type="button" class="ld-tab" data-tab="policy" role="tab" aria-selected="false">Policy seam</button>
+        <button type="button" class="ld-tab" data-tab="policy" role="tab" aria-selected="false">Policy</button>
         <button type="button" class="ld-tab" data-tab="context" role="tab" aria-selected="false">Context</button>
         <button type="button" class="ld-tab" data-tab="about" role="tab" aria-selected="false">About</button>
       </div>
       <div class="ld-rail-body">
-        <section id="tab-controls" class="ld-section active">
+        <section id="tab-controls" class="ld-section">
           <div id="narration-box" class="narration-box tone-ok" aria-live="polite">
             <div class="narration-head">
               <span class="narration-k">NOW</span>
@@ -226,8 +255,8 @@
           <div class="block-title">Incident pipeline</div>
           <p class="ld-about-p muted">This button always shows the next step. Clear keeps the event history. Reset wipes it.</p>
           <div class="ctl-grid">
-            <button id="btn-next" type="button" class="btn-next is-wide" disabled>Vulnerability detected</button>
-            <button id="btn-alt" type="button" class="btn-next hidden" disabled></button>
+            <button id="btn-next" type="button" data-next="0" class="btn-next is-wide" disabled>Simulate detection</button>
+            <button id="btn-alt" type="button" data-next="1" class="btn-next hidden" disabled></button>
             <button id="btn-clear" type="button" class="is-wide" disabled title="Returns to SCAN and keeps the event history">Clear threat signal</button>
           </div>
           <div id="ramp-box" class="ramp-box">
@@ -257,7 +286,16 @@
             <button type="button" id="btn-pause">Pause</button>
           </div>
           <div class="block-title">Reset</div>
-          <button type="button" id="btn-reset" class="btn-reset" title="Wipes SQLite and starts fresh">Reset demo (wipe SQLite)</button>
+          <button type="button" id="btn-reset" class="btn-reset" title="Wipes SQLite and returns to the opening screen">Reset demo (wipe SQLite)</button>
+        </section>
+
+        <section id="tab-flow" class="ld-section active">
+          <div class="flow-actions ctl-grid">
+            <button type="button" data-next="0" class="btn-next is-wide" disabled>Simulate detection</button>
+            <button type="button" data-next="1" class="btn-next hidden" disabled></button>
+          </div>
+          <div id="flow-stop" class="flow-stop hidden">Emergency stop is engaged. Every service flag serves emergency, whatever the step.</div>
+          <ol id="flow" class="flow" aria-label="Incident steps"></ol>
         </section>
 
         <!-- part:tree --><!-- /part:tree -->
@@ -324,8 +362,9 @@
           </p>
           <div class="block-title">Steps to try</div>
           <ol class="ld-about-p">
+            <li>Open <strong>Flow</strong> for the whole process on one page. The current step is lit, and each step names the flags it moves.</li>
             <li>Watch <strong>SCAN</strong> pulse. The feed shows scanner findings that are <em>not</em> in our software.</li>
-            <li>In the <strong>Controls</strong> tab, click <strong>Vulnerability detected</strong>. The fictional <code>DEMO-CVE-2026-0042</code> is in our SBOM. Operations stay normal. Detection is not active exploitation.</li>
+            <li>Click <strong>Simulate detection</strong>. The fictional <code>DEMO-CVE-2026-0042</code> is in our SBOM. Operations stay normal. Detection is not active exploitation.</li>
             <li>Click <strong>Start triage</strong>, then either <strong>Authorize degraded mode</strong> (a person) or <strong>Automated reaction</strong> (simulated here; a LaunchDarkly flag in 902).</li>
             <li>Automated reaction changes flags in three steps, five seconds apart: LOG, then AUTH, then XFER, ACCT, RPT, and AI. AUDIT has no flag and never changes. Filter the feed to <strong>SEC</strong> to follow along.</li>
             <li>Click <strong>Begin recovery</strong>, then advance. AUTH and XFER each roll out to 5, 10, 20, 50, then 100% of customers over about 20 seconds. The last stage announces a <strong>PATCHED</strong> logger and takes about 10. If more than 10% of transfers fail, the stage rolls back. Traffic speeds up to give that check enough data.</li>

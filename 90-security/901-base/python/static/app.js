@@ -17,10 +17,13 @@
     accountCount: 0,
     prevStatus: {},
     flashTicks: {},
+    served: {},
+    pulseUntil: {},
+    flowStep: "",
   };
 
-  // Diagram heights in CSS pixels. M is 1.5x the original S size.
-  const TOPO_HEIGHTS = { s: 200, m: 300, l: 400 };
+  // Diagram heights in CSS pixels. M is 1.5x S.
+  const TOPO_HEIGHTS = { s: 230, m: 345, l: 460 };
 
   async function api(path, method = "GET", body = null) {
     const opts = { method, headers: {} };
@@ -48,6 +51,7 @@
     document.getElementById("app-name").textContent = data.app;
     document.getElementById("flag-source").textContent = data.flagSource;
     document.getElementById("brand-name").textContent = data.bankName;
+    document.getElementById("intro-bank").textContent = data.bankName;
     document.getElementById("brand-accounts").textContent = `${accounts} accounts`;
     document.getElementById("feed-sample").textContent =
       `Sampled: ${data.sampleSize} of ${accounts} accounts`;
@@ -233,6 +237,8 @@
     // Fixed-height Security Posture card (replaces popping banners; zero layout jump)
     renderPosture(inc, pol, data.lastScanNotice, data.scanner);
     renderFlagTree(data.flagTree);
+    renderProof(data.changes);
+    renderFlow(inc, pol, data.launchDarklyWired);
 
     // Sync traffic buttons
     state.paused = Boolean(data.traffic.paused);
@@ -246,8 +252,10 @@
 
     detectCues(inc, pol, state.ramp);
 
+    renderServicesSummary(data.services);
+
     // Panel 4: Service Architecture SVG + Status Strip
-    renderTopology(data.services, pol.effectiveMode);
+    renderTopology(data.services, pol.effectiveMode, data.launchDarklyWired, inc.loggerPatched);
     const strip = document.getElementById("service-strip");
     strip.innerHTML = "";
     data.services.forEach((svc) => {
@@ -282,7 +290,7 @@
       strip.appendChild(card);
     });
 
-    // Drawer: Policy seam & Context
+    // Drawer: Policy & Context
     document.getElementById("seam-flags").textContent = data.flags
       .map((flag) => `${flag.key.padEnd(18)} ${flag.serving.padEnd(10)} ${flag.reason}`)
       .join("\n");
@@ -303,6 +311,27 @@
       row.append(left, right);
       capBox.appendChild(row);
     });
+  }
+
+  // Mark the events a flag has restricted. AUDIT has no flag, and SEC and LD rows
+  // describe the incident, so none of those get a mark.
+  function modeTag(ev) {
+    const flagged = ["AUTH", "XFER", "ACCT", "RPT", "AI", "LOG"].includes(ev.service);
+    return flagged && ["degraded", "emergency"].includes(ev.mode) ? ev.mode.toUpperCase() : "";
+  }
+
+  // One line for the minimized panel: which services are not normal.
+  function renderServicesSummary(services) {
+    const flagged = services.filter((svc) => svc.service !== "AUDIT");
+    const parts = ["emergency", "degraded"].map((mode) => {
+      const names = flagged
+        .filter((svc) => svc.mode === mode)
+        .map((svc) => (svc.rolloutPercent == null ? svc.service : `${svc.service} (${svc.rolloutPercent}% restored)`));
+      return names.length ? `${mode[0].toUpperCase()}${mode.slice(1)}: ${names.join(", ")}` : "";
+    });
+    if (flagged.some((svc) => svc.status === "vuln")) parts.unshift("LOG is vulnerable");
+    document.getElementById("sum-services").textContent =
+      parts.filter(Boolean).join(" · ") || `All ${flagged.length} services normal`;
   }
 
   function renderMetrics(data) {
@@ -335,6 +364,14 @@
     setCause("t-mfa", "AUTH", ["degraded", "emergency"]);
     setMetric("m-audit", String(m.auditTotal), "");
 
+    document.getElementById("sum-health").textContent =
+      `Success ${m.txSuccessRate.toFixed(0)}% · Errors ${m.errorRate.toFixed(1)}% · Restricted ${m.restrictedPct.toFixed(0)}%`;
+    const latest = data.events[0];
+    document.getElementById("sum-feed").textContent = latest
+      ? [formatTime(latest.ts), latest.service, modeTag(latest) && `[${modeTag(latest)}]`, ["SEC", "LD"].includes(latest.service) && latest.detail.bold, latest.summary]
+        .filter(Boolean).join(" ")
+      : "No activity yet";
+
     // Live feed with color, bold trigger values, and italic policy reasons
     const feed = document.getElementById("event-feed");
     feed.innerHTML = "";
@@ -352,6 +389,14 @@
 
       const body = document.createElement("div");
       body.className = "ev-body";
+
+      const tag = modeTag(ev);
+      if (tag) {
+        const mark = document.createElement("span");
+        mark.className = `ev-mode mode-${ev.mode}`;
+        mark.textContent = `[${tag}]`;
+        body.appendChild(mark);
+      }
 
       if (ev.tier === "vip" || ev.tier === "large") {
         const tierBadge = document.createElement("span");
@@ -553,9 +598,103 @@
     box.className = `narration-box ${tone}`;
     text.textContent = msg;
 
-    const step = pol.emergencyStop ? "stop" : stage === "recovering" ? `recovering${inc.recoveryStageIndex}` : stage;
-    document.getElementById("narration-more").textContent =
-      step === "recovering2" && wired ? STEP_NOTES.xferNative : STEP_NOTES[step];
+    const step = pol.emergencyStop ? "stop" : currentStep(inc);
+    document.getElementById("narration-more").textContent = stepNote(step, wired);
+  }
+
+  function currentStep(inc) {
+    const stage = inc.pipeline.current;
+    return stage === "recovering" ? `recovering${inc.recoveryStageIndex}` : stage;
+  }
+
+  function stepNote(step, wired) {
+    return step === "recovering2" && wired ? STEP_NOTES.xferNative : STEP_NOTES[step];
+  }
+
+  // The proof strip: what a flag just changed, and that nothing was redeployed.
+  function renderProof(changes) {
+    const last = changes.last;
+    document.getElementById("proof-last").textContent = last
+      ? `${last.text} · ${last.source} · ${formatTime(last.ts)}`
+      : "none yet";
+    const scope = changes.duringIncident ? " this incident" : "";
+    document.getElementById("proof-flags").textContent = `${changes.flagChanges}${scope}`;
+    const redeploys = document.getElementById("proof-redeploys");
+    redeploys.textContent = changes.redeploys ? `${changes.redeploys} · LOG patch (simulated)` : "0";
+    redeploys.classList.toggle("is-redeployed", changes.redeploys > 0);
+    document.getElementById("proof-since").textContent = formatTime(changes.startedAt);
+  }
+
+  // The Flow tab. Each step names the flags it moves. "path" marks the two ways
+  // out of triage, and "sub" marks the four parts of recovery.
+  const FLOW = [
+    { id: "scan", label: "Scan", moves: "No flags change" },
+    { id: "detected", label: "Vulnerability detected", moves: "No flags change" },
+    { id: "triage", label: "Triage", moves: "No flags change. Choose one:" },
+    { path: "human", label: "Authorize degraded", moves: "5 flags → degraded. LOG is unchanged." },
+    { path: "automated", label: "Automated reaction", moves: "6 flags → degraded, in 3 steps. LOG is first." },
+    { id: "mitigating", label: "Mitigating", moves: "The bank stays open on fewer features" },
+    { id: "recovering0", sub: true, label: "Recover 1 · Confirm essentials", moves: "No flags change" },
+    { id: "recovering1", sub: true, label: "Recover 2 · AUTH", moves: "1 flag → normal, from 5% to 100% of customers" },
+    { id: "recovering2", sub: true, label: "Recover 3 · XFER", moves: "1 flag → normal, from 5% to 100% of customers" },
+    { id: "recovering3", sub: true, label: "Recover 4 · Patch LOG, restore the rest", moves: "1 redeploy (simulated), then 4 flags → normal" },
+  ];
+
+  function renderFlow(inc, pol, wired) {
+    const list = document.getElementById("flow");
+    const current = currentStep(inc);
+    const at = FLOW.findIndex((step) => step.id === current);
+    const { decision, stepTimes } = inc.pipeline;
+    const el = (tag, cls, text) => {
+      const node = document.createElement(tag);
+      node.className = cls;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    document.getElementById("flow-stop").classList.toggle("hidden", !pol.emergencyStop);
+
+    list.replaceChildren();
+    let fork = null;
+    FLOW.forEach((step, i) => {
+      const isPath = Boolean(step.path);
+      let status = i < at ? "done" : i === at ? "current" : "upcoming";
+      if (isPath) status = !decision ? "upcoming" : decision === step.path ? "done" : "skipped";
+      const item = el(isPath ? "div" : "li", `flow-step is-${status}${step.sub ? " is-sub" : ""}`);
+      if (status === "current") item.setAttribute("aria-current", "step");
+
+      const head = el("div", "flow-head");
+      let when = "";
+      if (status === "current" && state.ramp.active) when = `${state.ramp.percent}%`;
+      else if (status === "current" && state.reaction.active) when = `${state.reaction.step} of ${state.reaction.total}`;
+      else if (!isPath && status !== "upcoming" && stepTimes[step.id]) when = formatTime(stepTimes[step.id]);
+      head.append(el("strong", "", `${status === "done" ? "✓ " : ""}${step.label}`), el("span", "flow-when", when));
+      const moves = step.id === "recovering2" && wired
+        ? "1 flag → normal, from 25% to 100%. LaunchDarkly runs the schedule."
+        : step.moves;
+      item.append(head, el("div", "flow-moves", moves));
+      if (status === "current") item.append(el("p", "flow-note", stepNote(step.id, wired)));
+
+      if (!isPath) {
+        list.append(item);
+        return;
+      }
+      if (!fork) {
+        fork = el("li", "flow-fork");
+        list.append(fork);
+      }
+      fork.append(item);
+    });
+
+    // Follow the incident down the page, but only when the step changes.
+    if (state.flowStep !== current) {
+      state.flowStep = current;
+      showCurrentFlowStep();
+    }
+  }
+
+  function showCurrentFlowStep() {
+    const item = document.querySelector("#flow .is-current");
+    if (item) item.scrollIntoView({ block: "center" });
   }
 
   function renderPipeline(inc) {
@@ -593,7 +732,7 @@
   function nextSteps(actions) {
     const go = (label, path, tone) => ({ label, path, tone });
     const wait = (label) => ({ label, path: "", tone: "" });
-    if (actions.detect) return [go("Vulnerability detected", "/api/pipeline/detect", "btn-warn")];
+    if (actions.detect) return [go("Simulate detection", "/api/pipeline/detect", "btn-warn")];
     if (actions.startTriage) return [go("Start triage", "/api/pipeline/triage", "btn-warn")];
     if (actions.authorize) {
       return [
@@ -622,17 +761,16 @@
 
   function renderNextStep(actions) {
     const steps = nextSteps(actions);
-    const main = document.getElementById("btn-next");
-    const alt = document.getElementById("btn-alt");
-    if ((main.dataset.path || "") !== steps[0].path) lockSteps();
-    [main, alt].forEach((btn, i) => {
-      const step = steps[i];
+    const buttons = document.querySelectorAll("[data-next]");
+    if ((buttons[0].dataset.path || "") !== steps[0].path) lockSteps();
+    buttons.forEach((btn) => {
+      const step = steps[Number(btn.dataset.next)];
       btn.classList.toggle("hidden", !step);
       btn.dataset.path = step ? step.path : "";
       btn.textContent = step ? step.label : "";
       ["btn-warn", "btn-ok"].forEach((tone) => btn.classList.toggle(tone, Boolean(step) && step.tone === tone));
+      if (btn.dataset.next === "0") btn.classList.toggle("is-wide", steps.length === 1);
     });
-    main.classList.toggle("is-wide", steps.length === 1);
     document.getElementById("btn-clear").disabled = !actions.clear;
     unlockSteps();
   }
@@ -794,7 +932,7 @@
         y: besideIcon ? my + 25 : my - 11,
         "text-anchor": "middle",
         fill: color,
-        "font-size": 10,
+        "font-size": 11.5,
         "font-family": "ui-monospace, monospace",
         "font-weight": 700,
       });
@@ -809,24 +947,69 @@
     const color = "#7f9fd0";
     svg.appendChild(
       svgEl("rect", {
-        x: 146, y: -10, width: 690, height: 194, rx: 10,
+        x: 146, y: -6, width: 690, height: 188, rx: 10,
         fill: "none", stroke: color, "stroke-width": 1, "stroke-dasharray": "3 4", opacity: 0.6,
       })
     );
-    const wheel = svgEl("g", { transform: "translate(156,-20)", stroke: color, "stroke-width": 1.2, fill: "none" });
+    const wheel = svgEl("g", { transform: "translate(156,193)", stroke: color, "stroke-width": 1.2, fill: "none" });
     wheel.appendChild(svgEl("circle", { r: 5 }));
     for (let i = 0; i < 7; i += 1) {
       const angle = (i * 2 * Math.PI) / 7 - Math.PI / 2;
       wheel.appendChild(svgEl("line", { x1: 0, y1: 0, x2: 7 * Math.cos(angle), y2: 7 * Math.sin(angle) }));
     }
     const label = svgEl("text", {
-      x: 169, y: -16.5, fill: color, "font-size": 10, "font-weight": 700, "font-family": "ui-monospace, monospace",
+      x: 169, y: 196.5, fill: color, "font-size": 10, "font-weight": 700, "font-family": "ui-monospace, monospace",
     });
     label.textContent = "us-east-1 · bank-prod · ⬢ pods ready (simulated)";
     svg.append(wheel, label);
   }
 
-  function renderTopology(services, effectiveMode) {
+  // LaunchDarkly sits above the services as their control plane. When a flag
+  // changes what a service does, a line runs from the bar to that service.
+  const CONTROL_COLOR = "#b39ddb";
+  const CONTROL_LINES = {
+    AUTH: "M 200 -20 V 71",
+    ACCT: "M 540 -20 V 20 H 526",
+    XFER: "M 540 -20 V 60 H 526",
+    RPT: "M 540 -20 V 114 H 526",
+    AI: "M 540 -20 V 158 H 526",
+    LOG: "M 690 -20 V 28",
+  };
+
+  function drawControlPlane(svg, services, wired, patched) {
+    const now = Date.now();
+    services.forEach((svc) => {
+      const served = `${svc.mode}/${svc.rolloutPercent}`;
+      const before = state.served[svc.service];
+      if (before !== undefined && before !== served) state.pulseUntil[svc.service] = now + 2600;
+      state.served[svc.service] = served;
+    });
+    const moving = services.map((s) => s.service).filter((name) => CONTROL_LINES[name] && state.pulseUntil[name] > now);
+
+    const bar = svgEl("g", { class: moving.length ? "control-bar is-sending" : "control-bar" });
+    bar.appendChild(svgEl("rect", {
+      x: 146, y: -44, width: 690, height: 24, rx: 6, fill: "#2b2540", stroke: CONTROL_COLOR, "stroke-width": 1.5,
+    }));
+    const text = (x, anchor, weight, content) => {
+      const node = svgEl("text", {
+        x, y: -28, "text-anchor": anchor, fill: "#d9ccf5", "font-size": 13, "font-weight": weight, "font-family": "system-ui, sans-serif",
+      });
+      node.textContent = content;
+      bar.appendChild(node);
+    };
+    // LOG comes back with a patched image. That is the one real redeploy.
+    const deploy = patched && moving.includes("LOG") ? "LOG was also redeployed" : "no redeploy";
+    text(158, "start", 800, wired ? "LaunchDarkly · control plane" : "Simulated flags · control plane");
+    text(824, "end", 600, moving.length ? `changing ${moving.join(", ")} · ${deploy}` : "changes running services · no redeploy");
+    svg.appendChild(bar);
+    moving.forEach((name) => {
+      svg.appendChild(svgEl("path", {
+        d: CONTROL_LINES[name], class: "control-line", fill: "none", stroke: CONTROL_COLOR, "stroke-width": 3,
+      }));
+    });
+  }
+
+  function renderTopology(services, effectiveMode, wired, patched) {
     const svg = document.getElementById("service-topology");
     if (!svg) return;
     const byName = {};
@@ -837,7 +1020,7 @@
 
     const nodes = {
       CLIENT: { x: 6, y: 71, w: 122, h: 42, title: "CUSTOMERS", sub: `${Number(state.accountCount).toLocaleString()} accounts`, clickable: false, status: "ok" },
-      AUTH: { x: 164, y: 71, w: 136, h: 42, title: "AUTH", clickable: true },
+      AUTH: { x: 156, y: 71, w: 158, h: 42, title: "AUTH", clickable: true },
       ACCT: { x: 376, y: 8, w: 150, h: 36, title: "ACCT", clickable: true },
       XFER: { x: 376, y: 52, w: 150, h: 36, title: "XFER", clickable: true },
       RPT: { x: 376, y: 96, w: 150, h: 36, title: "RPT", clickable: true },
@@ -852,11 +1035,11 @@
     drawCluster(svg);
 
     // Edges: Customer -> AUTH -> {ACCT, XFER, RPT, AI}
-    drawEdge(svg, 128, 92, 164, 92, statusOf("AUTH"), "");
-    drawEdge(svg, 300, 82, 376, 26, statusOf("ACCT"), "", "out");
-    drawEdge(svg, 300, 88, 376, 70, statusOf("XFER"), "");
-    drawEdge(svg, 300, 96, 376, 114, statusOf("RPT"), "");
-    drawEdge(svg, 300, 102, 376, 158, statusOf("AI"), "", "in");
+    drawEdge(svg, 128, 92, 156, 92, statusOf("AUTH"), "");
+    drawEdge(svg, 314, 82, 376, 26, statusOf("ACCT"), "", "out");
+    drawEdge(svg, 314, 88, 376, 70, statusOf("XFER"), "");
+    drawEdge(svg, 314, 96, 376, 114, statusOf("RPT"), "");
+    drawEdge(svg, 314, 102, 376, 158, statusOf("AI"), "", "in");
 
     // Optional diagnostic logger (XFER -> LOG)
     drawEdge(svg, 526, 66, 646, 50, statusOf("LOG"), statusOf("LOG") === "cut" ? "noop" : "diag");
@@ -871,6 +1054,8 @@
       protectedMode ? "shield" : "independent",
       protectedMode ? "shielded" : "independent"
     );
+
+    drawControlPlane(svg, services, wired, patched);
 
     // Nodes
     Object.entries(nodes).forEach(([key, n]) => {
@@ -912,7 +1097,7 @@
         x: n.x + 9,
         y: n.y + 15,
         fill: "#e8e8f0",
-        "font-size": 11.5,
+        "font-size": 13.5,
         "font-weight": 800,
         "font-family": "ui-monospace, monospace",
       });
@@ -925,7 +1110,7 @@
           y: n.y + 15,
           "text-anchor": "end",
           fill: "#9a9ab0",
-          "font-size": 9.5,
+          "font-size": 10.5,
           "font-family": "ui-monospace, monospace",
         });
         cnt.textContent = `${svc.windowCount}/m`;
@@ -938,7 +1123,7 @@
           y: n.y + n.h - 8,
           "text-anchor": "end",
           fill: svc.pods.ready < svc.pods.total ? "#ffd180" : "#9a9ab0",
-          "font-size": 9.5,
+          "font-size": 10.5,
           "font-weight": 700,
           "font-family": "ui-monospace, monospace",
         });
@@ -950,7 +1135,7 @@
         x: n.x + 9,
         y: n.y + n.h - 8,
         fill: stroke,
-        "font-size": 10,
+        "font-size": svc ? 12 : 10.5,
         "font-family": "system-ui, sans-serif",
         "font-weight": 600,
       });
@@ -1044,6 +1229,20 @@
     }
   }
 
+  // The opening screen. It shows once per browser tab, and again after Reset,
+  // so refreshing the page in the middle of a demo does not bring it back.
+  const INTRO_SEEN = "soc-intro-seen";
+
+  function showIntro() {
+    const intro = document.getElementById("intro");
+    if (!intro.open) intro.showModal();
+    document.getElementById("workspace").scrollTop = 0;
+  }
+
+  document.getElementById("btn-start").addEventListener("click", () => document.getElementById("intro").close());
+  document.getElementById("intro").addEventListener("close", () => sessionStorage.setItem(INTRO_SEEN, "1"));
+  if (!sessionStorage.getItem(INTRO_SEEN)) showIntro();
+
   // Wire controls
   async function postPipeline(path) {
     await api(path, "POST", {});
@@ -1063,7 +1262,19 @@
   });
   document.getElementById("btn-clear").addEventListener("click", () => postPipeline("/api/incident/clear"));
   document.getElementById("btn-reset").addEventListener("click", async () => {
-    await api("/api/reset", "POST", {});
+    showIntro();
+    const start = document.getElementById("btn-start");
+    start.disabled = true;
+    start.textContent = "Resetting…";
+    try {
+      await api("/api/reset", "POST", {});
+    } catch (err) {
+      console.error("Reset error:", err);
+    } finally {
+      start.disabled = false;
+      start.textContent = "Start the demo";
+      start.focus();
+    }
     refresh();
   });
 
@@ -1223,6 +1434,7 @@
       document.querySelectorAll(".ld-section").forEach((sec) => {
         sec.classList.toggle("active", sec.id === `tab-${target}`);
       });
+      if (target === "flow") showCurrentFlowStep();
     });
   });
 

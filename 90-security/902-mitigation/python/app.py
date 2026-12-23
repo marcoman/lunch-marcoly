@@ -98,7 +98,10 @@ class MitigationContext(AppContext):
             customers=customers,
         )
         self.policy.on_problem = self._record_problem
-        self.watcher = FlagWatcher(client, self.policy, self._record_flag_event)
+        self.watcher = FlagWatcher(client, self.policy, self._record_flag_event, self.changes.note)
+
+    def track_flag_changes(self, policy: Any) -> None:
+        """Nothing to do: ``FlagWatcher`` hears about each change from the SDK."""
 
     def _record_flag_event(self, bold: str, summary: str, italic: str, severity: str) -> None:
         """One LD row in the feed. Includes changes made in the LaunchDarkly UI."""

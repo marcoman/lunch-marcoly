@@ -279,7 +279,7 @@ turning into noise:
 
 1. **Healthy baseline:** `normal` mode, green status, steady ~60 events/min
    across `AUTH`, `XFER`, `ACCT`, `RPT`, `AI`, `AUDIT`.
-2. **Vulnerability detected:** the pipeline leaves `SCAN`. The fictional CVE
+2. **Vulnerability detected** (click `Simulate detection`): the pipeline leaves `SCAN`. The fictional CVE
    is in our software and operations stay `normal`. The presenter then
    authorizes degraded mode, or the automated reaction fires. In `902` that
    reaction is a LaunchDarkly flag change.
@@ -298,7 +298,7 @@ turning into noise:
 
 1. **Normal logging:** `demo_logger@1.4.2` writes optional diagnostic logs;
    `audit_logger` writes independently.
-2. **Advisory arrives:** click `Vulnerability detected`. The posture card shows
+2. **Advisory arrives:** click `Simulate detection`. The posture card shows
    `CycloneDX SBOM → UberSoftSec SCA → DEMO-CVE-2026-0042 (CVSS 9.8)`.
 3. **Immediate containment:** set `log-service-mode = degraded`.
    `demo_logger` stops immediately; transactions and `audit_logger` continue.

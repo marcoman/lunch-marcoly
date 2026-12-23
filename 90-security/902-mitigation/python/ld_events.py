@@ -14,6 +14,7 @@ from __future__ import annotations
 import threading
 from typing import Any, Callable
 
+from change_log import describe, served
 from ld_api import LDApiError
 from ld_policy import PROGRESSIVE_SERVICE, TRANSFER_LIMIT_KEY, LaunchDarklyPolicy
 from policy_engine import FLAG_KEYS, FLAG_SERVICES, OPERATIONS_KEY
@@ -23,6 +24,8 @@ SETTLE_SECONDS = 0.4
 
 # record(bold, summary, italic, severity)
 Record = Callable[[str, str, str, str], None]
+# note(text, source, number_of_flags) — the proof strip
+Note = Callable[[str, str, int], None]
 
 
 def _describe(seen: dict[str, Any]) -> str:
@@ -34,10 +37,13 @@ def _describe(seen: dict[str, Any]) -> str:
 class FlagWatcher:
     """Listens to the SDK, reports each change once, and remembers flag settings."""
 
-    def __init__(self, client: Any | None, policy: LaunchDarklyPolicy, record: Record) -> None:
+    def __init__(
+        self, client: Any | None, policy: LaunchDarklyPolicy, record: Record, note: Note
+    ) -> None:
         self._client = client
         self._policy = policy
         self._record = record
+        self._note = note
         self._lock = threading.Lock()
         self._changed: set[str] = set()
         self._timer: threading.Timer | None = None
@@ -100,16 +106,29 @@ class FlagWatcher:
                 self._source(OPERATIONS_KEY),
                 "error" if stopped else "ok",
             )
+            self._note(
+                f"Emergency stop {'engaged' if stopped else 'released'}", self._source(OPERATIONS_KEY), 1
+            )
         else:
+            moved = []
+            sources = set()
             for service in FLAG_SERVICES:
                 old, new = before["services"][service], after["services"][service]
                 if _describe(old) != _describe(new):
+                    source = self._source(FLAG_KEYS[service], service)
                     self._record(
                         FLAG_KEYS[service],
                         f"now serves {_describe(new)}",
-                        self._source(FLAG_KEYS[service], service),
+                        source,
                         "ok" if new["mode"] == "normal" else "audit",
                     )
+                    sources.add(source)
+                    moved.append(
+                        (service, served(old["mode"], old["percent"]), served(new["mode"], new["percent"]))
+                    )
+            if moved:
+                source = sources.pop() if len(sources) == 1 else "changed here and in LaunchDarkly"
+                self._note(describe(moved), source, len(moved))
         if before["limits"] != after["limits"]:
             limits = after["limits"]
             self._record(
@@ -117,6 +136,11 @@ class FlagWatcher:
                 f"now ${limits['standard']:,.0f}, and ${limits['large']:,.0f} for large customers",
                 self._source(TRANSFER_LIMIT_KEY),
                 "audit",
+            )
+            self._note(
+                f"Transfer limit → ${limits['standard']:,.0f}, large ${limits['large']:,.0f}",
+                self._source(TRANSFER_LIMIT_KEY),
+                1,
             )
 
     def _source(self, key: str, service: str | None = None) -> str:

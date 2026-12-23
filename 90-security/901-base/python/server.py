@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 
 from ai_stub import StubAIAnalyzer
 from brand import icon_file, load_brand
+from change_log import ChangeLog, describe, served
 from engine import SERVICES, SimulationEngine
 from incident import (
     PATCHED_LOGGER,
@@ -120,6 +121,7 @@ class AppContext:
     APP_NAME = "901-base[python]"
     PAGE_NOTE = "901-base (No LaunchDarkly)"
     FLAG_SOURCE = "simulated (no SDK)"
+    CHANGE_SOURCE = "simulated flag"
     REACTION_NOTE = "simulated locally — 902 does this with LaunchDarkly flags"
 
     def __init__(
@@ -133,6 +135,9 @@ class AppContext:
         self.store = ResilienceStore(db_path)
         self.policy = policy or PolicyEngine()
         self.incident = IncidentSimulator()
+        self.changes = ChangeLog()
+        self._last_served: dict[str, str] | None = None
+        self._last_stop = False
         self.logger_adapter = LoggingAdapter(self.store)
         self.ai = StubAIAnalyzer()
         self.engine = SimulationEngine(
@@ -362,6 +367,7 @@ class AppContext:
         customer = self.engine.last_customer()
         # No customer here: the dashboard shows the flag, not one person's answer.
         policy = self.policy.evaluate(None)
+        self.track_flag_changes(policy)
         flag_values = self.policy.flag_values()
         brand = load_brand()
         inc = self.incident.snapshot()
@@ -425,8 +431,35 @@ class AppContext:
             "auditTotal": metrics["auditTotal"],
             "reaction": self.reaction_state(),
             "ramp": self.ramp_state(),
+            "changes": {
+                **self.changes.snapshot(),
+                "redeploys": int(inc["loggerPatched"]),
+                "duringIncident": self.incident.summary_inputs()["incident_started_at"] is not None,
+            },
             **self.extra_state(),
         }
+
+    def track_flag_changes(self, policy: Any) -> None:
+        """Log what changed since the last look.
+
+        LaunchDarkly: 902 replaces this with the SDK's flag change listener.
+        https://launchdarkly.com/docs/sdk/features/flag-changes
+        """
+        before, stopped = self._last_served, self._last_stop
+        now = {
+            svc: served(policy.service_modes[svc], policy.rollouts.get(svc)) for svc in FLAG_SERVICES
+        }
+        self._last_served, self._last_stop = now, policy.emergency_stop
+        if before is None:
+            return
+        if stopped != policy.emergency_stop:
+            # One flag moved every service, so it counts once.
+            state = "engaged" if policy.emergency_stop else "released"
+            self.changes.note(f"Emergency stop {state}", self.CHANGE_SOURCE)
+            return
+        moved = [(svc, before[svc], now[svc]) for svc in FLAG_SERVICES if before[svc] != now[svc]]
+        if moved:
+            self.changes.note(describe(moved), self.CHANGE_SOURCE, len(moved))
 
     def extra_state(self) -> dict[str, Any]:
         """Fields that only a later example adds."""
@@ -565,6 +598,7 @@ def make_handler(ctx: AppContext) -> type[BaseHTTPRequestHandler]:
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, status=400)
                     return
+                ctx.changes.restart()
                 ctx.engine.record_logger_advisory_signal()
                 self._send_json({"incident": inc, "state": ctx.build_state()})
                 return
@@ -723,6 +757,8 @@ def make_handler(ctx: AppContext) -> type[BaseHTTPRequestHandler]:
             if path == "/api/reset":
                 ctx.clear_containment()
                 ctx.incident.reset()
+                ctx.build_state()  # Notice the flags returning to normal, then forget it.
+                ctx.changes.restart()
                 ctx.store.reset()
                 ctx.engine.seed_initial_events(count=6)
                 self._send_json({"reset": True, "state": ctx.build_state()})
